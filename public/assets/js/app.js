@@ -1,0 +1,238 @@
+(function () {
+    'use strict';
+
+    const $ = (selector, root = document) => root.querySelector(selector);
+    const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+
+    document.addEventListener('DOMContentLoaded', function () {
+        if (window.lucide) {
+            window.lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+        }
+
+        initSidebar();
+        initDropdowns();
+        initModals();
+        initConfirmations();
+        initTableSearch();
+        initCopyButtons();
+        initFlash();
+        initAutoModal();
+        initFileNames();
+        initTabs();
+    });
+
+    function initTabs() {
+        $$('[data-tabs]').forEach((group) => {
+            const buttons = $$('[data-tab]', group);
+            const panels = $$('[data-panel]', group);
+            buttons.forEach((button) => {
+                button.addEventListener('click', () => {
+                    buttons.forEach((item) => {
+                        const active = item === button;
+                        item.classList.toggle('border-b-2', active);
+                        item.classList.toggle('border-navy-900', active);
+                        item.classList.toggle('text-navy-900', active);
+                        item.classList.toggle('text-slate-500', !active);
+                    });
+                    panels.forEach((panel) => panel.classList.toggle('hidden', panel.dataset.panel !== button.dataset.tab));
+                });
+            });
+        });
+    }
+
+    function initSidebar() {
+        const sidebar = $('[data-sidebar]');
+        const main = $('#app-main');
+        const backdrop = $('#mobile-sidebar-backdrop');
+        if (!sidebar) return;
+
+        const open = () => {
+            sidebar.classList.remove('-translate-x-full');
+            backdrop?.classList.remove('hidden');
+        };
+        const close = () => {
+            sidebar.classList.add('-translate-x-full');
+            backdrop?.classList.add('hidden');
+        };
+        $$('[data-sidebar-open]').forEach((el) => el.addEventListener('click', open));
+        $$('[data-sidebar-close]').forEach((el) => el.addEventListener('click', close));
+        backdrop?.addEventListener('click', close);
+
+        const collapsed = localStorage.getItem('sbm.sidebar.collapsed') === '1';
+        const applyCollapsed = (value) => {
+            if (!window.matchMedia('(min-width: 1024px)').matches) return;
+            sidebar.classList.toggle('lg:w-20', value);
+            sidebar.classList.toggle('lg:w-64', !value);
+            main?.classList.toggle('lg:pl-20', value);
+            main?.classList.toggle('lg:pl-64', !value);
+            $$('.sidebar-label', sidebar).forEach((el) => el.classList.toggle('hidden', value));
+            $$('.sidebar-profile', sidebar).forEach((el) => el.classList.toggle('lg:hidden', value));
+            const icon = $('[data-collapse-icon]', sidebar);
+            if (icon) {
+                icon.setAttribute('data-lucide', value ? 'panel-left-open' : 'panel-left-close');
+            }
+            if (window.lucide) window.lucide.createIcons();
+        };
+        if (collapsed) applyCollapsed(true);
+        $('[data-sidebar-collapse]')?.addEventListener('click', () => {
+            const next = !sidebar.classList.contains('lg:w-20');
+            localStorage.setItem('sbm.sidebar.collapsed', next ? '1' : '0');
+            applyCollapsed(next);
+        });
+    }
+
+    function initDropdowns() {
+        $$('[data-dropdown]').forEach((dropdown) => {
+            const toggle = $('[data-dropdown-toggle]', dropdown);
+            const menu = $('[data-dropdown-menu]', dropdown);
+            toggle?.addEventListener('click', (event) => {
+                event.stopPropagation();
+                $$('[data-dropdown-menu]').forEach((other) => {
+                    if (other !== menu) other.classList.add('hidden');
+                });
+                menu?.classList.toggle('hidden');
+            });
+        });
+        document.addEventListener('click', () => {
+            $$('[data-dropdown-menu]').forEach((menu) => menu.classList.add('hidden'));
+        });
+    }
+
+    function openModal(modal) {
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.classList.add('overflow-hidden');
+        const focusable = modal.querySelector('input:not([type=hidden]), select, textarea, button');
+        setTimeout(() => focusable?.focus(), 50);
+    }
+
+    function closeModal(modal) {
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.classList.remove('overflow-hidden');
+    }
+
+    function initModals() {
+        $$('[data-modal-open]').forEach((button) => {
+            button.addEventListener('click', () => openModal(document.getElementById(button.dataset.modalOpen)));
+        });
+        $$('[data-modal]').forEach((modal) => {
+            $$('[data-modal-close]', modal).forEach((button) => button.addEventListener('click', () => closeModal(modal)));
+            modal.addEventListener('click', (event) => {
+                if (event.target === modal) closeModal(modal);
+            });
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                $$('[data-modal]:not(.hidden)').forEach(closeModal);
+            }
+        });
+    }
+
+    function initAutoModal() {
+        const auto = document.body.dataset.autoModal;
+        if (auto) openModal(document.getElementById(auto));
+    }
+
+    function initConfirmations() {
+        $$('form[data-confirm]').forEach((form) => {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+                if (form.dataset.confirmed === '1') {
+                    form.submit();
+                    return;
+                }
+                Swal.fire({
+                    title: form.dataset.confirmTitle || 'Konfirmasi',
+                    text: form.dataset.confirm || 'Lanjutkan tindakan ini?',
+                    icon: form.dataset.confirmIcon || 'warning',
+                    showCancelButton: true,
+                    confirmButtonText: form.dataset.confirmButton || 'Ya, lanjutkan',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#0b2b4e',
+                    cancelButtonColor: '#64748b',
+                    reverseButtons: true,
+                }).then((result) => {
+                    if (result.isConfirmed) {
+                        const submitter = event.submitter;
+                        form.dataset.confirmed = '1';
+                        if (submitter && submitter.name) {
+                            const hidden = document.createElement('input');
+                            hidden.type = 'hidden';
+                            hidden.name = submitter.name;
+                            hidden.value = submitter.value;
+                            form.appendChild(hidden);
+                        }
+                        form.submit();
+                    }
+                });
+            });
+        });
+    }
+
+    function initTableSearch() {
+        $$('[data-table-search]').forEach((input) => {
+            const target = document.querySelector(input.dataset.tableSearch);
+            if (!target) return;
+            input.addEventListener('input', function () {
+                const query = this.value.toLowerCase().trim();
+                $$('tbody tr', target).forEach((row) => {
+                    row.classList.toggle('hidden', query !== '' && !row.textContent.toLowerCase().includes(query));
+                });
+            });
+        });
+    }
+
+    function initCopyButtons() {
+        $$('[data-copy]').forEach((button) => {
+            button.addEventListener('click', async () => {
+                const value = button.dataset.copy || '';
+                try {
+                    await navigator.clipboard.writeText(value);
+                    const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1600, timerProgressBar: true });
+                    Toast.fire({ icon: 'success', title: 'Disalin ke clipboard' });
+                } catch (error) {
+                    Swal.fire({ icon: 'error', title: 'Gagal menyalin', text: 'Browser menolak akses clipboard.' });
+                }
+            });
+        });
+    }
+
+    function initFlash() {
+        let flashes = [];
+        try {
+            flashes = JSON.parse(document.body.dataset.flashes || '[]');
+        } catch (error) {
+            flashes = [];
+        }
+        flashes.forEach((flash, index) => {
+            const iconMap = { success: 'success', error: 'error', warning: 'warning', info: 'info' };
+            setTimeout(() => {
+                Swal.fire({
+                    icon: iconMap[flash.type] || 'info',
+                    title: flash.title || '',
+                    text: flash.message || '',
+                    confirmButtonColor: '#0b2b4e',
+                    confirmButtonText: 'Mengerti',
+                });
+            }, index * 250);
+        });
+    }
+
+    function initFileNames() {
+        $$('input[type=file]').forEach((input) => {
+            input.addEventListener('change', () => {
+                const label = input.closest('label')?.querySelector('[data-file-name]');
+                if (label) label.textContent = input.files?.[0]?.name || 'Belum ada file';
+            });
+        });
+    }
+
+    window.SBM = {
+        modal: (id) => openModal(document.getElementById(id)),
+        closeModal: (id) => closeModal(document.getElementById(id)),
+        money: (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(value) || 0),
+    };
+})();

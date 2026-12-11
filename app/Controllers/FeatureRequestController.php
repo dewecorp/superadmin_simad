@@ -1,0 +1,203 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Core\Auth;
+use App\Core\Controller;
+use App\Core\Database;
+use App\Services\SequenceService;
+
+final class FeatureRequestController extends Controller
+{
+    private const STATUSES = ['submitted', 'evaluating', 'approved', 'roadmap', 'development', 'testing', 'done', 'rejected', 'archived'];
+
+    public function index(): void
+    {
+        $this->authorize('features.view');
+        $q = trim((string) $this->request->query('q', ''));
+        $status = (string) $this->request->query('status', '');
+        $urgency = (string) $this->request->query('urgency', '');
+        $customerId = (int) $this->request->query('customer_id', 0);
+        $page = max(1, (int) $this->request->query('page', 1));
+
+        $where = ['f.deleted_at IS NULL'];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(f.request_number LIKE ? OR f.title LIKE ? OR c.name LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like);
+        }
+        if (in_array($status, self::STATUSES, true)) {
+            $where[] = 'f.status = ?';
+            $params[] = $status;
+        }
+        if (in_array($urgency, ['low', 'normal', 'high', 'urgent'], true)) {
+            $where[] = 'f.urgency = ?';
+            $params[] = $urgency;
+        }
+        if ($customerId > 0) {
+            $where[] = 'f.customer_id = ?';
+            $params[] = $customerId;
+        }
+        $whereSql = implode(' AND ', $where);
+        $join = 'FROM feature_requests f JOIN customers c ON c.id = f.customer_id LEFT JOIN admins a ON a.id = f.assigned_to';
+        $total = (int) Database::value("SELECT COUNT(*) {$join} WHERE {$whereSql}", $params);
+        $meta = $this->paginate($total, $page, 20);
+        $requests = Database::fetchAll(
+            "SELECT f.*, c.name AS customer_name, c.customer_number, a.name AS assignee_name
+             {$join} WHERE {$whereSql} ORDER BY FIELD(f.urgency, 'urgent','high','normal','low'), f.created_at DESC LIMIT {$meta['per_page']} OFFSET {$meta['offset']}",
+            $params
+        );
+        $customers = Database::fetchAll('SELECT id, name, customer_number FROM customers WHERE deleted_at IS NULL ORDER BY name');
+        $admins = Database::fetchAll("SELECT id, name FROM admins WHERE deleted_at IS NULL AND status = 'active' ORDER BY name");
+        $counts = [
+            'open' => (int) Database::value("SELECT COUNT(*) FROM feature_requests WHERE deleted_at IS NULL AND status NOT IN ('done','rejected','archived')"),
+            'submitted' => (int) Database::value("SELECT COUNT(*) FROM feature_requests WHERE deleted_at IS NULL AND status = 'submitted'"),
+            'development' => (int) Database::value("SELECT COUNT(*) FROM feature_requests WHERE deleted_at IS NULL AND status IN ('approved','roadmap','development','testing')"),
+            'done' => (int) Database::value("SELECT COUNT(*) FROM feature_requests WHERE deleted_at IS NULL AND status = 'done'"),
+        ];
+
+        $this->view('features/index', [
+            'title' => 'Permintaan Fitur',
+            'requests' => $requests,
+            'meta' => $meta,
+            'q' => $q,
+            'status' => $status,
+            'urgency' => $urgency,
+            'customerFilter' => $customerId,
+            'customers' => $customers,
+            'admins' => $admins,
+            'counts' => $counts,
+            'statuses' => self::STATUSES,
+            'breadcrumbs' => [['label' => 'Permintaan Fitur']],
+        ]);
+    }
+
+    public function store(): void
+    {
+        $this->authorize('features.manage');
+        $data = $this->validateOrBack([
+            'customer_id' => 'required|integer|exists:customers,id',
+            'title' => 'required|max:191',
+            'module' => 'nullable|max:100',
+            'description' => 'required',
+            'reason' => 'nullable',
+            'urgency' => 'required|in:low,normal,high,urgent',
+            'quoted_amount' => 'nullable|numeric',
+        ], '/features');
+        $customer = Database::fetch('SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL', [(int) $data['customer_id']]);
+        if (!$customer) {
+            flash('error', 'Pelanggan Tidak Ditemukan', 'Pilih pelanggan yang valid.');
+            redirect('/features');
+        }
+        try {
+            $requestId = Database::transaction(function () use ($data): int {
+                $now = date('Y-m-d H:i:s');
+                $id = Database::insert('feature_requests', [
+                    'request_number' => SequenceService::next('FR', 'feature_requests', 'request_number'),
+                    'customer_id' => (int) $data['customer_id'],
+                    'module' => $data['module'] ?: null,
+                    'title' => $data['title'],
+                    'description' => $data['description'],
+                    'reason' => $data['reason'] ?: null,
+                    'urgency' => $data['urgency'],
+                    'status' => 'submitted',
+                    'quoted_amount' => $data['quoted_amount'] !== null && $data['quoted_amount'] !== '' ? (float) $data['quoted_amount'] : null,
+                    'quote_status' => $data['quoted_amount'] !== null && $data['quoted_amount'] !== '' ? 'pending' : 'none',
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                Database::insert('feature_request_histories', [
+                    'feature_request_id' => $id,
+                    'status' => 'submitted',
+                    'note' => 'Permintaan fitur diajukan.',
+                    'admin_id' => Auth::id(),
+                    'created_at' => $now,
+                ]);
+                return $id;
+            });
+        } catch (\Throwable $e) {
+            flash('error', 'Permintaan Gagal Dibuat', $e->getMessage());
+            redirect('/features');
+        }
+        $this->audit('feature.created', 'feature_request', (string) $requestId, 'Permintaan fitur untuk ' . $customer['name']);
+        flash('success', 'Permintaan Dibuat', 'Permintaan fitur berhasil dicatat.');
+        redirect('/features/' . $requestId);
+    }
+
+    public function show(string $id): void
+    {
+        $this->authorize('features.view');
+        $request = Database::fetch(
+            'SELECT f.*, c.name AS customer_name, c.customer_number, c.phone, c.email, a.name AS assignee_name
+             FROM feature_requests f JOIN customers c ON c.id = f.customer_id LEFT JOIN admins a ON a.id = f.assigned_to
+             WHERE f.id = ? AND f.deleted_at IS NULL',
+            [(int) $id]
+        );
+        if (!$request) $this->abort(404, 'Permintaan fitur tidak ditemukan.');
+        $history = Database::fetchAll('SELECT h.*, a.name AS admin_name FROM feature_request_histories h LEFT JOIN admins a ON a.id = h.admin_id WHERE h.feature_request_id = ? ORDER BY h.id DESC', [(int) $id]);
+        $admins = Database::fetchAll("SELECT id, name FROM admins WHERE deleted_at IS NULL AND status = 'active' ORDER BY name");
+        $this->view('features/show', [
+            'title' => $request['request_number'],
+            'request' => $request,
+            'history' => $history,
+            'admins' => $admins,
+            'statuses' => self::STATUSES,
+            'breadcrumbs' => [['label' => 'Permintaan Fitur', 'url' => url('/features')], ['label' => $request['request_number']]],
+        ]);
+    }
+
+    public function update(string $id): void
+    {
+        $this->authorize('features.manage');
+        $request = Database::fetch('SELECT * FROM feature_requests WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$request) $this->abort(404, 'Permintaan fitur tidak ditemukan.');
+        $data = $this->validateOrBack([
+            'status' => 'required|in:' . implode(',', self::STATUSES),
+            'urgency' => 'required|in:low,normal,high,urgent',
+            'assigned_to' => 'nullable|integer',
+            'estimate_date' => 'nullable|date',
+            'quoted_amount' => 'nullable|numeric',
+            'quote_status' => 'required|in:none,pending,approved,rejected',
+            'developer_notes' => 'nullable',
+            'note' => 'nullable|max:255',
+        ], '/features/' . $id);
+
+        $assignee = null;
+        if ((int) ($data['assigned_to'] ?? 0) > 0) {
+            $admin = Database::fetch("SELECT id FROM admins WHERE id = ? AND status = 'active' AND deleted_at IS NULL", [(int) $data['assigned_to']]);
+            if (!$admin) {
+                flash('error', 'Admin Tidak Valid', 'Pilih administrator aktif.');
+                redirect('/features/' . $id);
+            }
+            $assignee = (int) $admin['id'];
+        }
+        Database::transaction(function () use ($request, $data, $assignee): void {
+            $now = date('Y-m-d H:i:s');
+            Database::update('feature_requests', [
+                'status' => $data['status'],
+                'urgency' => $data['urgency'],
+                'assigned_to' => $assignee,
+                'estimate_date' => $data['estimate_date'] ?: null,
+                'quoted_amount' => $data['quoted_amount'] !== null && $data['quoted_amount'] !== '' ? (float) $data['quoted_amount'] : null,
+                'quote_status' => $data['quote_status'],
+                'developer_notes' => $data['developer_notes'] ?: null,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $request['id']]);
+            if ($data['status'] !== $request['status'] || $data['note']) {
+                Database::insert('feature_request_histories', [
+                    'feature_request_id' => (int) $request['id'],
+                    'status' => $data['status'],
+                    'note' => $data['note'] ?: 'Status menjadi ' . status_label($data['status']) . '.',
+                    'admin_id' => Auth::id(),
+                    'created_at' => $now,
+                ]);
+            }
+        });
+        $this->audit('feature.updated', 'feature_request', $id, 'Permintaan fitur diperbarui: ' . $data['status']);
+        flash('success', 'Perubahan Disimpan', 'Permintaan fitur diperbarui.');
+        redirect('/features/' . $id);
+    }
+}

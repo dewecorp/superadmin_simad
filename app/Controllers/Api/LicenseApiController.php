@@ -1,0 +1,397 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Controllers\Api;
+
+use App\Core\ApiGuard;
+use App\Core\Controller;
+use App\Core\Database;
+use App\Core\HttpException;
+use App\Core\Request;
+use App\Core\Response;
+use App\Core\UploadService;
+use App\Services\FeatureRegistryService;
+use App\Services\LicenseService;
+use App\Services\PackageConfigService;
+
+final class LicenseApiController extends Controller
+{
+    public function health(): void
+    {
+        Response::json([
+            'success' => true,
+            'service' => 'SIMAD License Server',
+            'status' => 'ok',
+            'time' => date(DATE_ATOM),
+            'version' => '1.0.0',
+        ]);
+    }
+
+    public function activate(): void
+    {
+        $installationId = trim((string) $this->request->input('installation_id', ''));
+        $token = trim((string) $this->request->input('activation_token', $this->request->input('token', '')));
+        $domain = trim((string) $this->request->input('domain', ''));
+        $fingerprint = trim((string) $this->request->input('fingerprint', '')) ?: null;
+        $version = trim((string) $this->request->input('version', '')) ?: null;
+        if ($installationId === '' || $token === '' || $domain === '') {
+            Response::json(['success' => false, 'code' => 'invalid_request', 'message' => 'installation_id, activation_token, dan domain wajib diisi.'], 422);
+        }
+        $result = LicenseService::activate($installationId, $token, $domain, $fingerprint, $version, $this->request->ip());
+        if ($result[0] === null) {
+            Response::json(['success' => false, 'code' => $result[1], 'message' => $result[2]], 401);
+        }
+        [$license, $code, $message, $secret] = $result;
+        ApiGuard::signedJson([
+            'success' => true,
+            'code' => $code,
+            'message' => $message,
+            'data' => [
+                'license_number' => $license['license_number'],
+                'installation_id' => $installationId,
+                'api_secret' => $secret,
+                'domain' => $license['domain'],
+                'starts_at' => $license['starts_at'],
+                'ends_at' => $license['ends_at'],
+                'status' => $license['status'],
+                'offline_grace_days' => (int) $license['offline_grace_days'],
+                'validation_interval_hours' => (int) $license['validation_interval_hours'],
+            ],
+            'notice' => 'Simpan api_secret pada konfigurasi instalasi. Secret tidak akan ditampilkan lagi.',
+        ], $secret);
+    }
+
+    public function validateLicense(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $installation = $auth['installation'];
+        $license = $auth['license'];
+        if (!$license) {
+            ApiGuard::signedJson(['success' => false, 'code' => 'license_not_found', 'message' => 'Lisensi tidak ditemukan.'], $auth['secret'], 404);
+        }
+        [$valid, $status, $message] = LicenseService::validateLicense($license, $installation, $this->request->ip());
+        $package = Database::fetch('SELECT * FROM packages WHERE id = ?', [(int) $license['package_id']]);
+        ApiGuard::signedJson([
+            'success' => true,
+            'code' => $valid ? 'valid' : 'invalid',
+            'message' => $message,
+            'data' => [
+                'valid' => $valid,
+                'status' => $status,
+                'license_number' => $license['license_number'],
+                'package' => $package['code'] ?? null,
+                'package_name' => $package['name'] ?? null,
+                'starts_at' => $license['starts_at'],
+                'ends_at' => $license['ends_at'],
+                'offline_grace_days' => (int) $license['offline_grace_days'],
+                'validation_interval_hours' => (int) $license['validation_interval_hours'],
+                'server_time' => date(DATE_ATOM),
+                'policy' => [
+                    'cache_response' => true,
+                    'grace_days' => (int) $license['offline_grace_days'],
+                    'delete_data_on_expiry' => false,
+                ],
+            ],
+        ], $auth['secret']);
+    }
+
+    public function heartbeat(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $installation = $auth['installation'];
+        $license = $auth['license'];
+        $now = date('Y-m-d H:i:s');
+        $payload = [
+            'app_version' => $this->nullableString('app_version', 30),
+            'php_version' => $this->nullableString('php_version', 30),
+            'storage_used_mb' => $this->nullableNumber('storage_used_mb'),
+            'storage_limit_mb' => $this->nullableNumber('storage_limit_mb'),
+            'backup_status' => $this->nullableEnum('backup_status', ['ok', 'failed', 'unknown']),
+            'update_status' => $this->nullableString('update_status', 30),
+            'domain' => $this->nullableString('domain', 191),
+        ];
+        Database::update('installations', array_filter([
+            'app_version' => $payload['app_version'],
+            'php_version' => $payload['php_version'],
+            'storage_used_mb' => $payload['storage_used_mb'],
+            'storage_limit_mb' => $payload['storage_limit_mb'],
+            'backup_status' => $payload['backup_status'],
+            'last_seen_at' => $now,
+            'updated_at' => $now,
+        ], static fn ($value) => $value !== null), 'id = ?', [(int) $installation['id']]);
+
+        $recorded = false;
+        if ((int) $installation['monitoring_consent'] === 1) {
+            Database::insert('installation_heartbeats', [
+                'installation_id' => (int) $installation['id'],
+                'app_version' => $payload['app_version'],
+                'php_version' => $payload['php_version'],
+                'storage_used_mb' => $payload['storage_used_mb'],
+                'storage_limit_mb' => $payload['storage_limit_mb'],
+                'backup_status' => $payload['backup_status'],
+                'license_status' => $license['status'] ?? null,
+                'update_status' => $payload['update_status'],
+                'domain' => $payload['domain'] ?? $installation['domain'],
+                'ip_address' => $this->request->ip(),
+                'meta' => null,
+                'received_at' => $now,
+            ]);
+            $recorded = true;
+        }
+        ApiGuard::signedJson([
+            'success' => true,
+            'message' => $recorded ? 'Heartbeat diterima.' : 'Heartbeat diterima. Metadata tidak disimpan karena pelanggan belum memberi persetujuan monitoring.',
+            'data' => [
+                'received_at' => $now,
+                'monitoring_consent' => (int) $installation['monitoring_consent'] === 1,
+                'recorded' => $recorded,
+            ],
+        ], $auth['secret']);
+    }
+
+    public function packages(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $packages = Database::fetchAll(
+            "SELECT pk.*, p.name AS product_name, p.slug AS product_slug
+             FROM packages pk JOIN products p ON p.id = pk.product_id
+             WHERE pk.deleted_at IS NULL AND pk.status = 'active' AND p.status = 'active'
+             ORDER BY p.sort_order, pk.sort_order"
+        );
+        $features = [];
+        $featureNames = [];
+        if ($packages) {
+            $ids = array_map(static fn ($row) => (int) $row['id'], $packages);
+            $rows = Database::fetchAll(
+                'SELECT pf.package_id, pf.feature, f.code, f.name
+                 FROM package_features pf LEFT JOIN features f ON f.id = pf.feature_id
+                 WHERE pf.package_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
+                   AND (f.id IS NULL OR (f.deleted_at IS NULL AND f.status = \'active\'))
+                 ORDER BY pf.sort_order, pf.id',
+                $ids
+            );
+            foreach ($rows as $row) {
+                $packageId = (int) $row['package_id'];
+                if (!empty($row['code'])) {
+                    $features[$packageId][] = $row['code'];
+                    $featureNames[$packageId][] = $row['name'];
+                } elseif (!empty($row['feature'])) {
+                    $featureNames[$packageId][] = $row['feature'];
+                }
+            }
+        }
+        $data = array_map(static fn ($package) => [
+            'id' => (int) $package['id'],
+            'code' => $package['code'],
+            'name' => $package['name'],
+            'product' => $package['product_name'],
+            'product_slug' => $package['product_slug'],
+            'distribution' => $package['distribution'],
+            'promo_price' => (float) $package['promo_price'],
+            'regular_price' => (float) $package['regular_price'],
+            'activation_fee' => (float) $package['activation_fee'],
+            'duration_days' => (int) $package['duration_days'],
+            'institution_limit' => $package['institution_limit'] !== null ? (int) $package['institution_limit'] : null,
+            'user_limit' => $package['user_limit'] !== null ? (int) $package['user_limit'] : null,
+            'storage_limit_gb' => $package['storage_limit_gb'] !== null ? (int) $package['storage_limit_gb'] : null,
+            'is_internal' => (int) ($package['is_internal'] ?? 0) === 1,
+            'is_trial' => (int) ($package['is_trial'] ?? 0) === 1,
+            'features' => $features[(int) $package['id']] ?? [],
+            'feature_names' => $featureNames[(int) $package['id']] ?? [],
+        ], $packages);
+        ApiGuard::signedJson(['success' => true, 'data' => $data], $auth['secret']);
+    }
+
+    public function latestRelease(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $installation = $auth['installation'];
+        $assigned = Database::fetch(
+            "SELECT ud.*, r.version, r.name, r.channel, r.description, r.changelog, r.bug_fixes, r.new_features, r.database_changes, r.min_version, r.is_mandatory, r.release_date
+             FROM update_deployments ud JOIN software_releases r ON r.id = ud.release_id
+             WHERE ud.installation_id = ? AND ud.status IN ('pending','downloading') AND r.status = 'published' AND r.deleted_at IS NULL
+             ORDER BY r.created_at DESC LIMIT 1",
+            [(int) $installation['id']]
+        );
+        $release = $assigned ?: Database::fetch(
+            "SELECT r.* FROM software_releases r WHERE r.status = 'published' AND r.deleted_at IS NULL AND r.channel IN ('stable','security') ORDER BY r.created_at DESC LIMIT 1"
+        );
+        if (!$release) {
+            ApiGuard::signedJson(['success' => true, 'data' => null, 'message' => 'Belum ada rilis terpublikasi.'], $auth['secret']);
+        }
+        $releaseId = (int) ($release['release_id'] ?? $release['id'] ?? 0);
+        $file = Database::fetch('SELECT id, file_name, file_size, checksum_sha256, mime_type FROM release_files WHERE release_id = ? ORDER BY id LIMIT 1', [$releaseId]);
+        ApiGuard::signedJson([
+            'success' => true,
+            'data' => [
+                'release_id' => $releaseId,
+                'version' => $release['version'],
+                'name' => $release['name'],
+                'channel' => $release['channel'],
+                'release_date' => $release['release_date'],
+                'description' => $release['description'],
+                'changelog' => $release['changelog'],
+                'bug_fixes' => $release['bug_fixes'],
+                'new_features' => $release['new_features'],
+                'database_changes' => $release['database_changes'],
+                'min_version' => $release['min_version'],
+                'is_mandatory' => (int) $release['is_mandatory'] === 1,
+                'assigned' => $assigned !== null,
+                'file' => $file ? [
+                    'id' => (int) $file['id'],
+                    'name' => $file['file_name'],
+                    'size' => (int) $file['file_size'],
+                    'checksum_sha256' => $file['checksum_sha256'],
+                    'mime_type' => $file['mime_type'],
+                    'download_path' => '/api/v1/release/download/' . (int) $file['id'],
+                ] : null,
+            ],
+        ], $auth['secret']);
+    }
+
+    public function download(string $id): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $file = Database::fetch(
+            "SELECT rf.*, r.version FROM release_files rf JOIN software_releases r ON r.id = rf.release_id
+             WHERE rf.id = ? AND r.status = 'published' AND r.deleted_at IS NULL",
+            [(int) $id]
+        );
+        if (!$file) {
+            throw new HttpException(404, 'File rilis tidak ditemukan atau belum dipublikasikan.');
+        }
+        header('X-Checksum-Sha256: ' . $file['checksum_sha256']);
+        header('X-Release-Version: ' . $file['version']);
+        UploadService::serve((string) $file['file_path'], (string) $file['file_name'], 'application/zip');
+    }
+
+    public function reportUpdate(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $installation = $auth['installation'];
+        $status = (string) $this->request->input('status', '');
+        if (!in_array($status, ['downloading', 'installed', 'failed', 'rolled_back'], true)) {
+            ApiGuard::signedJson(['success' => false, 'code' => 'invalid_status', 'message' => 'Status update tidak valid.'], $auth['secret'], 422);
+        }
+        $releaseId = (int) $this->request->input('release_id', 0);
+        if ($releaseId <= 0) {
+            $version = trim((string) $this->request->input('version', ''));
+            $release = $version !== '' ? Database::fetch('SELECT id FROM software_releases WHERE version = ? AND deleted_at IS NULL', [$version]) : null;
+            $releaseId = $release ? (int) $release['id'] : 0;
+        }
+        $deployment = $releaseId > 0
+            ? Database::fetch('SELECT * FROM update_deployments WHERE release_id = ? AND installation_id = ?', [$releaseId, (int) $installation['id']])
+            : null;
+        if (!$deployment) {
+            ApiGuard::signedJson(['success' => false, 'code' => 'deployment_not_found', 'message' => 'Rilis ini tidak ditugaskan ke instalasi Anda.'], $auth['secret'], 404);
+        }
+        $now = date('Y-m-d H:i:s');
+        $error = mb_substr(trim((string) $this->request->input('error_message', '')), 0, 1000) ?: null;
+        Database::update('update_deployments', [
+            'status' => $status,
+            'error_message' => $status === 'failed' ? $error : null,
+            'last_attempt_at' => $now,
+            'attempt_count' => (int) $deployment['attempt_count'] + 1,
+            'installed_at' => $status === 'installed' ? $now : $deployment['installed_at'],
+            'updated_at' => $now,
+        ], 'id = ?', [(int) $deployment['id']]);
+        $version = trim((string) $this->request->input('version', ''));
+        if ($status === 'installed') {
+            $target = $version !== '' ? $version : (string) $deployment['target_version'];
+            if ($target !== '') {
+                Database::update('installations', ['app_version' => $target, 'last_seen_at' => $now, 'updated_at' => $now], 'id = ?', [(int) $installation['id']]);
+            }
+        }
+        ApiGuard::signedJson([
+            'success' => true,
+            'message' => 'Status distribusi dicatat.',
+            'data' => ['status' => $status, 'release_id' => $releaseId, 'received_at' => $now],
+        ], $auth['secret']);
+    }
+
+    public function syncFeatures(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        if (!$auth['license']) {
+            ApiGuard::signedJson(['success' => false, 'code' => 'license_not_found', 'message' => 'Lisensi tidak ditemukan untuk instalasi ini.'], $auth['secret'], 403);
+        }
+        try {
+            $result = FeatureRegistryService::sync(
+                $auth['installation'],
+                $auth['license'],
+                [
+                    'manifest_version' => $this->request->input('manifest_version'),
+                    'features' => $this->request->input('features', []),
+                ],
+                $this->request->ip()
+            );
+        } catch (\InvalidArgumentException $e) {
+            ApiGuard::signedJson(['success' => false, 'code' => 'invalid_manifest', 'message' => $e->getMessage()], $auth['secret'], 422);
+        }
+        ApiGuard::signedJson([
+            'success' => true,
+            'message' => 'Manifest fitur diterima. Fitur baru masuk katalog dengan status belum ditetapkan.',
+            'data' => $result,
+        ], $auth['secret']);
+    }
+
+    public function packageConfig(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        $installation = $auth['installation'];
+        $license = $auth['license'];
+        // Entitlement only applies to an active, unexpired license (activated after verified payment).
+        $licenseActive = $license
+            && ($license['status'] ?? '') === 'active'
+            && (!empty($license['ends_at']) ? (string) $license['ends_at'] >= date('Y-m-d') : true);
+        $config = PackageConfigService::forLicense($licenseActive ? $license : null);
+        $now = date('Y-m-d H:i:s');
+        Database::update('installations', [
+            'feature_config_version' => (int) $config['config_version'],
+            'last_seen_at' => $now,
+            'updated_at' => $now,
+        ], 'id = ?', [(int) $installation['id']]);
+        $syncRequested = !empty($installation['feature_sync_requested_at']);
+        ApiGuard::signedJson([
+            'success' => true,
+            'message' => $config['package'] ? 'Konfigurasi paket diterima.' : 'Instalasi belum memiliki lisensi aktif.',
+            'data' => [
+                'config_version' => $config['config_version'],
+                'checksum' => $config['checksum'],
+                'generated_at' => $config['generated_at'],
+                'package' => $config['package'],
+                'features' => $config['features'],
+                'sync_manifest' => $syncRequested,
+                'policy' => [
+                    'source_of_truth' => 'superadmin',
+                    'auto_enable_new_features' => false,
+                    'cache_locally' => true,
+                    'offline_tolerance_days' => $licenseActive && $license['offline_grace_days'] !== null
+                        ? (int) $license['offline_grace_days']
+                        : max(1, (int) setting('sync_offline_tolerance_days', 30)),
+                    'manifest_sync_interval_hours' => max(1, (int) setting('sync_request_interval_hours', 24)),
+                ],
+            ],
+        ], $auth['secret']);
+    }
+
+    private function nullableString(string $key, int $max): ?string
+    {
+        $value = trim((string) ($this->request->input($key, '') ?? ''));
+        return $value === '' ? null : mb_substr($value, 0, $max);
+    }
+
+    private function nullableNumber(string $key): ?float
+    {
+        $value = $this->request->input($key, null);
+        if ($value === null || $value === '' || !is_numeric($value)) return null;
+        return max(0, (float) $value);
+    }
+
+    private function nullableEnum(string $key, array $allowed): ?string
+    {
+        $value = $this->request->input($key, null);
+        return is_string($value) && in_array($value, $allowed, true) ? $value : null;
+    }
+}

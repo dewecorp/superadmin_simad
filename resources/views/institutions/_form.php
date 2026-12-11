@@ -1,0 +1,23 @@
+<?php $isEdit = !empty($isEdit); $institution = $institution ?? []; $formId = $formId ?? 'institution-form'; ?>
+<form id="<?= e($formId) ?>" action="<?= e($action ?? url('/institutions')) ?>" method="post" class="space-y-4">
+    <?= csrf_field() ?>
+    <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-name">Nama madrasah <span class="text-rose-500">*</span></label><input id="i-name" name="name" required value="<?= e($institution['name'] ?? old('name')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-600"></div>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-npsn">NPSN</label><input id="i-npsn" name="npsn" value="<?= e($institution['npsn'] ?? old('npsn')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-level">Jenjang</label><select id="i-level" name="level" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="">Pilih jenjang</option><?php foreach (['MI','MTs','MA','other'] as $level): ?><option value="<?= $level ?>" <?= selected($institution['level'] ?? old('level'), $level) ?>><?= $level === 'other' ? 'Lainnya' : $level ?></option><?php endforeach; ?></select></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-head">Kepala madrasah</label><input id="i-head" name="head_name" value="<?= e($institution['head_name'] ?? old('head_name')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-phone">Nomor WhatsApp</label><input id="i-phone" name="phone" value="<?= e($institution['phone'] ?? old('phone')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-email">Email</label><input id="i-email" name="email" type="email" value="<?= e($institution['email'] ?? old('email')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-address">Alamat</label><textarea id="i-address" name="address" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><?= e($institution['address'] ?? old('address')) ?></textarea></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-district">Kecamatan</label><input id="i-district" name="district" value="<?= e($institution['district'] ?? old('district')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-regency">Kabupaten/Kota</label><input id="i-regency" name="regency" value="<?= e($institution['regency'] ?? old('regency')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <?php if (!$isEdit): ?>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-foundation">Yayasan</label><select id="i-foundation" name="foundation_id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="">Madrasah mandiri</option><?php foreach ($foundations ?? [] as $foundation): ?><option value="<?= (int) $foundation['id'] ?>"><?= e($foundation['name']) ?></option><?php endforeach; ?></select></div>
+        <?php else: ?>
+        <input type="hidden" name="foundation_id" value="">
+        <?php endif; ?>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-status">Status</label><select id="i-status" name="status" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="active" <?= selected($institution['status'] ?? 'active', 'active') ?>>Aktif</option><option value="inactive" <?= selected($institution['status'] ?? '', 'inactive') ?>>Tidak Aktif</option></select></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="i-joined">Tanggal bergabung</label><input id="i-joined" name="joined_at" type="date" value="<?= e($institution['joined_at'] ?? old('joined_at', date('Y-m-d'))) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+    </div>
+    <?php if ($isEdit): ?><p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Untuk memindahkan yayasan, gunakan halaman yayasan agar perpindahan tercatat.</p><?php endif; ?>
+</form>

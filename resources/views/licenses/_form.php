@@ -1,0 +1,84 @@
+<?php
+$license = $license ?? [];
+$isEdit = !empty($isEdit);
+$formId = $formId ?? 'license-form';
+$customers = $customers ?? [];
+$packages = $packages ?? [];
+$installations = $installations ?? [];
+?>
+<form id="<?= e($formId) ?>" action="<?= e($action ?? url('/licenses')) ?>" method="post" class="space-y-4">
+    <?= csrf_field() ?>
+    <?php if (!$isEdit): ?>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+            <label for="l-customer" class="mb-1.5 block text-xs font-medium text-slate-700">Pelanggan <span class="text-rose-500">*</span></label>
+            <select id="l-customer" name="customer_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <option value="">Pilih pelanggan</option>
+                <?php foreach ($customers as $customer): ?>
+                    <option value="<?= (int) $customer['id'] ?>" <?= selected(old('customer_id'), $customer['id']) ?>><?= e($customer['name']) ?><?= !empty($customer['customer_number']) ? ' — ' . e($customer['customer_number']) : '' ?> (<?= ($customer['type'] ?? 'institution') === 'foundation' ? 'Yayasan' : 'Madrasah' ?>)</option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="sm:col-span-2">
+            <label for="l-package" class="mb-1.5 block text-xs font-medium text-slate-700">Paket <span class="text-rose-500">*</span></label>
+            <select id="l-package" name="package_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <option value="">Pilih paket aktif</option>
+                <?php foreach ($packages as $package): ?>
+                    <option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= e($package['product_name']) ?> · <?= (int) $package['duration_days'] ?> hari · <?= (float) $package['regular_price'] > 0 ? money($package['regular_price']) : 'harga belum diatur' ?></option>
+                <?php endforeach; ?>
+            </select>
+            <?php if (empty($packages)): ?><p class="mt-1 text-[10px] text-rose-600">Belum ada paket aktif. Aktifkan dan atur harga paket terlebih dahulu.</p><?php endif; ?>
+        </div>
+    </div>
+    <?php endif; ?>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2">
+            <label for="l-domain" class="mb-1.5 block text-xs font-medium text-slate-700">Domain instalasi <span class="text-rose-500">*</span></label>
+            <input id="l-domain" name="domain" required value="<?= e($license['domain'] ?? old('domain')) ?>" placeholder="simad.sekolah.sch.id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <p class="mt-1 text-[10px] text-slate-400">Tanpa protokol. Domain harus sama saat aktivasi.</p>
+        </div>
+        <?php if (!$isEdit): ?>
+        <div>
+            <label for="l-installation" class="mb-1.5 block text-xs font-medium text-slate-700">ID instalasi (opsional)</label>
+            <input id="l-installation" name="installation_id" value="<?= e(old('installation_id')) ?>" placeholder="INS-2026-XXXXXXXX" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <p class="mt-1 text-[10px] text-slate-400">Kosongkan untuk membuat instalasi baru.</p>
+        </div>
+        <?php endif; ?>
+        <div>
+            <label for="l-fingerprint" class="mb-1.5 block text-xs font-medium text-slate-700">Fingerprint (opsional)</label>
+            <input id="l-fingerprint" name="fingerprint" value="<?= e($license['fingerprint'] ?? old('fingerprint')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <?php if (!$isEdit): ?>
+        <div>
+            <label for="l-starts" class="mb-1.5 block text-xs font-medium text-slate-700">Mulai berlaku</label>
+            <input id="l-starts" name="starts_at" type="date" value="<?= e(old('starts_at', date('Y-m-d'))) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <div>
+            <label for="l-ends" class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
+            <input id="l-ends" name="ends_at" type="date" value="<?= e(old('ends_at')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <p class="mt-1 text-[10px] text-slate-400">Kosongkan untuk mengikuti durasi paket.</p>
+        </div>
+        <?php else: ?>
+        <div>
+            <label for="l-starts" class="mb-1.5 block text-xs font-medium text-slate-700">Mulai berlaku</label>
+            <input id="l-starts" name="starts_at" type="date" required value="<?= e($license['starts_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <div>
+            <label for="l-ends" class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
+            <input id="l-ends" name="ends_at" type="date" required value="<?= e($license['ends_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <?php endif; ?>
+        <div>
+            <label for="l-grace" class="mb-1.5 block text-xs font-medium text-slate-700">Toleransi offline (hari)</label>
+            <input id="l-grace" name="offline_grace_days" type="number" min="0" value="<?= e($license['offline_grace_days'] ?? setting('license_offline_grace_days', 30)) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <div>
+            <label for="l-interval" class="mb-1.5 block text-xs font-medium text-slate-700">Interval validasi (jam)</label>
+            <input id="l-interval" name="validation_interval_hours" type="number" min="1" value="<?= e($license['validation_interval_hours'] ?? setting('license_validation_interval_hours', 24)) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+        </div>
+        <div class="sm:col-span-2">
+            <label for="l-notes" class="mb-1.5 block text-xs font-medium text-slate-700">Catatan internal</label>
+            <textarea id="l-notes" name="notes" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><?= e($license['notes'] ?? old('notes')) ?></textarea>
+        </div>
+    </div>
+</form>

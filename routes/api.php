@@ -1,0 +1,15 @@
+<?php
+/** @var App\Core\Router $router */
+
+use App\Controllers\Api\LicenseApiController;
+
+$router->get('/api/v1/health', [LicenseApiController::class, 'health']);
+$router->post('/api/v1/license/activate', [LicenseApiController::class, 'activate']);
+$router->post('/api/v1/license/validate', [LicenseApiController::class, 'validateLicense']);
+$router->post('/api/v1/installation/heartbeat', [LicenseApiController::class, 'heartbeat']);
+$router->get('/api/v1/packages', [LicenseApiController::class, 'packages']);
+$router->get('/api/v1/package/config', [LicenseApiController::class, 'packageConfig']);
+$router->post('/api/v1/features/sync', [LicenseApiController::class, 'syncFeatures']);
+$router->get('/api/v1/release/latest', [LicenseApiController::class, 'latestRelease']);
+$router->get('/api/v1/release/download/{id}', [LicenseApiController::class, 'download']);
+$router->post('/api/v1/update/report', [LicenseApiController::class, 'reportUpdate']);

@@ -1,0 +1,62 @@
+<?php
+$package = $package ?? [];
+$packageId = (int) ($package['id'] ?? 0);
+$packageFeatures = $features ?? [];
+$featureGroups = $featureGroups ?? [];
+$featureCodes = $featureCodes ?? [];
+$formId = $formId ?? 'package-form';
+$registryNames = [];
+foreach ($featureGroups as $group) {
+    foreach ($group as $feature) {
+        $registryNames[] = $feature['name'];
+    }
+}
+$extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) => !in_array($value, $registryNames, true)));
+?>
+<form id="<?= e($formId) ?>" action="<?= e($action ?? url('/packages')) ?>" method="post" class="space-y-4">
+    <?= csrf_field() ?>
+    <div class="grid gap-4 sm:grid-cols-2">
+        <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-name">Nama paket <span class="text-rose-500">*</span></label><input id="pk-name" name="name" required value="<?= e($package['name'] ?? old('name')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-code">Kode <span class="text-rose-500">*</span></label><input id="pk-code" name="code" required value="<?= e($package['code'] ?? old('code')) ?>" placeholder="cloud-starter" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-product">Produk</label><select id="pk-product" name="product_id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><?php foreach ($products ?? [] as $product): ?><option value="<?= (int) $product['id'] ?>" <?= selected($package['product_id'] ?? '', $product['id']) ?>><?= e($product['name']) ?></option><?php endforeach; ?></select></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-dist">Distribusi</label><select id="pk-dist" name="distribution" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="cloud" <?= selected($package['distribution'] ?? 'cloud', 'cloud') ?>>Cloud</option><option value="self_hosted" <?= selected($package['distribution'] ?? '', 'self_hosted') ?>>Self-Hosted</option></select></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-status">Status</label><select id="pk-status" name="status" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="draft" <?= selected($package['status'] ?? 'draft', 'draft') ?>>Draf</option><option value="active" <?= selected($package['status'] ?? '', 'active') ?>>Aktif</option><option value="inactive" <?= selected($package['status'] ?? '', 'inactive') ?>>Tidak Aktif</option></select></div>
+        <div class="sm:col-span-2 grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-2">
+            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="is_internal" value="1" <?= !empty($package['is_internal']) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300"><span><strong class="text-slate-800">Paket Internal</strong><br>Semua fitur aktif milik Owner, tanpa tagihan langganan.</span></label>
+            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="is_trial" value="1" <?= !empty($package['is_trial']) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300"><span><strong class="text-slate-800">Paket Trial</strong><br>Kombinasi fitur terbatas sesuai centang di bawah.</span></label>
+        </div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-promo">Harga promo</label><input id="pk-promo" name="promo_price" type="number" min="0" step="1" required value="<?= e($package['promo_price'] ?? 0) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-regular">Harga reguler</label><input id="pk-regular" name="regular_price" type="number" min="0" step="1" required value="<?= e($package['regular_price'] ?? 0) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-duration">Durasi (hari)</label><input id="pk-duration" name="duration_days" type="number" min="1" required value="<?= e($package['duration_days'] ?? 365) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-activation">Biaya aktivasi</label><input id="pk-activation" name="activation_fee" type="number" min="0" step="1" value="<?= e($package['activation_fee'] ?? 0) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-inst">Batas lembaga</label><input id="pk-inst" name="institution_limit" type="number" min="0" value="<?= e($package['institution_limit'] ?? '') ?>" placeholder="Tanpa batas" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-user">Batas pengguna</label><input id="pk-user" name="user_limit" type="number" min="0" value="<?= e($package['user_limit'] ?? '') ?>" placeholder="Tanpa batas" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-storage">Batas penyimpanan (GB)</label><input id="pk-storage" name="storage_limit_gb" type="number" min="0" value="<?= e($package['storage_limit_gb'] ?? '') ?>" placeholder="Tanpa batas" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-sort">Urutan</label><input id="pk-sort" name="sort_order" type="number" value="<?= e($package['sort_order'] ?? 0) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+        <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-desc">Keterangan</label><textarea id="pk-desc" name="description" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><?= e($package['description'] ?? old('description')) ?></textarea></div>
+        <div class="sm:col-span-2">
+            <label class="mb-1.5 block text-xs font-medium text-slate-700">Fitur paket dari katalog</label>
+            <?php if (empty($featureGroups)): ?>
+                <p class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3.5 py-4 text-xs text-slate-500">Katalog fitur belum berisi fitur aktif. Lakukan sinkronisasi manifest dan aktifkan fitur terlebih dahulu di <a href="<?= e(url('/feature-registry')) ?>" class="font-semibold text-navy-700 hover:underline">Katalog Fitur</a>.</p>
+            <?php else: ?>
+                <div class="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
+                    <?php foreach ($featureGroups as $groupLabel => $groupFeatures): ?>
+                        <div>
+                            <p class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><?= e($groupLabel) ?></p>
+                            <div class="grid gap-1.5 sm:grid-cols-2">
+                                <?php foreach ($groupFeatures as $feature): ?>
+                                    <label class="flex items-start gap-2 rounded-lg px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">
+                                        <input type="checkbox" name="feature_codes[]" value="<?= e($feature['code']) ?>" <?= in_array($feature['code'], $featureCodes ?? [], true) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300">
+                                        <span><span class="font-medium text-slate-800"><?= e($feature['name']) ?></span><br><span class="font-mono text-[9px] text-slate-400"><?= e($feature['code']) ?></span></span>
+                                    </label>
+                                <?php endforeach; ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+                <p class="mt-1 text-[10px] text-slate-400">Hanya fitur berstatus aktif yang dapat dipilih. Paket Internal otomatis menerima seluruh fitur aktif.</p>
+            <?php endif; ?>
+        </div>
+        <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-features">Fasilitas teks tambahan <span class="font-normal text-slate-400">(opsional, satu per baris)</span></label><textarea id="pk-features" name="features" rows="3" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono text-xs"><?= e(implode("\n", $extraFeatures)) ?></textarea></div>
+    </div>
+</form>

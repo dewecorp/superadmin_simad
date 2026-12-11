@@ -1,0 +1,79 @@
+<?php use App\Core\Auth; ?>
+<header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
+    <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
+        <button type="button" class="rounded-xl p-2 text-slate-500 hover:bg-slate-100 lg:hidden" data-sidebar-open aria-label="Buka menu">
+            <i data-lucide="menu" class="h-5 w-5"></i>
+        </button>
+
+        <div class="hidden min-w-0 md:block">
+            <h1 class="truncate text-sm font-semibold text-slate-900"><?= e($title ?? 'Dashboard') ?></h1>
+            <p class="text-[11px] text-slate-400"><?= e(date('l, d F Y')) ?></p>
+        </div>
+
+        <form action="<?= e(url('/search')) ?>" method="get" class="ml-auto hidden w-full max-w-md md:block">
+            <label class="relative block">
+                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i>
+                <input type="search" name="q" value="<?= e($_GET['q'] ?? '') ?>" placeholder="Cari pelanggan, lisensi, invoice..." class="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-9 pr-4 text-sm outline-none transition focus:border-navy-600 focus:bg-white focus:ring-2 focus:ring-navy-600/10">
+            </label>
+        </form>
+
+        <div class="ml-auto flex items-center gap-1 md:ml-2">
+            <a href="<?= e(url('/search')) ?>" class="rounded-xl p-2 text-slate-500 hover:bg-slate-100 md:hidden" aria-label="Cari">
+                <i data-lucide="search" class="h-5 w-5"></i>
+            </a>
+
+            <div class="relative" data-dropdown>
+                <button type="button" class="relative rounded-xl p-2 text-slate-500 hover:bg-slate-100" data-dropdown-toggle aria-label="Notifikasi">
+                    <i data-lucide="bell" class="h-5 w-5"></i>
+                    <?php if (($unreadCount ?? 0) > 0): ?>
+                        <span class="absolute right-1.5 top-1.5 grid h-4 min-w-4 place-items-center rounded-full bg-rose-500 px-1 text-[9px] font-bold text-white"><?= (int) $unreadCount > 9 ? '9+' : (int) $unreadCount ?></span>
+                    <?php endif; ?>
+                </button>
+                <div class="absolute right-0 mt-2 hidden w-80 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl" data-dropdown-menu>
+                    <div class="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                        <p class="text-sm font-semibold text-slate-900">Notifikasi</p>
+                        <a href="<?= e(url('/notifications')) ?>" class="text-xs font-medium text-navy-700 hover:underline">Lihat semua</a>
+                    </div>
+                    <div class="max-h-80 overflow-y-auto">
+                        <?php if (empty($notifications)): ?>
+                            <div class="px-4 py-8 text-center text-xs text-slate-400">Belum ada notifikasi baru.</div>
+                        <?php else: foreach ($notifications as $notification): ?>
+                            <a href="<?= e(url('/notifications/' . $notification['id'] . '/open')) ?>" class="block border-b border-slate-50 px-4 py-3 hover:bg-slate-50">
+                                <p class="text-xs font-semibold text-slate-800"><?= e($notification['title']) ?></p>
+                                <p class="mt-0.5 line-clamp-2 text-[11px] text-slate-500"><?= e($notification['message'] ?? '') ?></p>
+                                <p class="mt-1 text-[10px] text-slate-400"><?= e(ago($notification['created_at'])) ?></p>
+                            </a>
+                        <?php endforeach; endif; ?>
+                    </div>
+                </div>
+            </div>
+
+            <div class="relative" data-dropdown>
+                <button type="button" class="flex items-center gap-2 rounded-xl p-1.5 pl-2 hover:bg-slate-100" data-dropdown-toggle>
+                    <div class="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-[11px] font-semibold text-white"><?= e(initials($admin['name'] ?? 'A')) ?></div>
+                    <i data-lucide="chevron-down" class="hidden h-4 w-4 text-slate-400 sm:block"></i>
+                </button>
+                <div class="absolute right-0 mt-2 hidden w-56 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl" data-dropdown-menu>
+                    <div class="border-b border-slate-100 px-4 py-3">
+                        <p class="truncate text-sm font-semibold text-slate-900"><?= e($admin['name'] ?? '') ?></p>
+                        <p class="truncate text-[11px] text-slate-400"><?= e($admin['email'] ?? '') ?></p>
+                    </div>
+                    <a href="<?= e(url('/settings')) ?>" class="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="settings" class="h-4 w-4"></i> Pengaturan
+                    </a>
+                    <?php if (Auth::can('admins.view')): ?>
+                    <a href="<?= e(url('/admins')) ?>" class="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="users" class="h-4 w-4"></i> Administrator
+                    </a>
+                    <?php endif; ?>
+                    <form action="<?= e(url('/logout')) ?>" method="post">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="flex w-full items-center gap-2 border-t border-slate-100 px-4 py-2.5 text-left text-xs text-rose-600 hover:bg-rose-50">
+                            <i data-lucide="log-out" class="h-4 w-4"></i> Keluar
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>

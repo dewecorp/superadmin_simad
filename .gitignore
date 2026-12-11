@@ -1,0 +1,43 @@
+# Secrets / local configuration
+.env
+.env.*
+!.env.example
+auth.json
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Database dumps, archives, local scripts
+*.sql
+*.sql.gz
+*.dump
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+*.bak
+*.tmp
+*.bat
+*.cmd
+
+# Runtime and generated files
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/backups/*
+!/storage/backups/.gitkeep
+/storage/private/*
+!/storage/private/.gitkeep
+/storage/cache/*
+/public/uploads/*
+!/public/uploads/.gitkeep
+/public/cache/*
+/vendor/
+node_modules/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
