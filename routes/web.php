@@ -17,6 +17,7 @@ use App\Controllers\NotificationController;
 use App\Controllers\PackageController;
 use App\Controllers\ProductController;
 use App\Controllers\PromoController;
+use App\Controllers\RecoveryController;
 use App\Controllers\ReportController;
 use App\Controllers\SettingController;
 use App\Controllers\SubscriptionController;
@@ -34,6 +35,8 @@ $router->post('/login', [AuthController::class, 'login'], ['guest']);
 $router->post('/logout', [AuthController::class, 'logout'], ['auth']);
 $router->get('/setup', [AuthController::class, 'showSetup'], ['guest']);
 $router->post('/setup', [AuthController::class, 'setup'], ['guest']);
+$router->get('/recover', [RecoveryController::class, 'show'], ['guest']);
+$router->post('/recover', [RecoveryController::class, 'reset'], ['guest']);
 $router->get('/', [DashboardController::class, 'index'], ['auth', 'permission:dashboard.view']);
 $router->get('/dashboard', [DashboardController::class, 'index'], ['auth', 'permission:dashboard.view']);
 

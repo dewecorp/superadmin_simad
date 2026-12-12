@@ -25,6 +25,8 @@ rilis/update, monitoring, promo/referral, laporan, pengaturan, administrator, da
 4. Isi formulir instalasi: data database dan akun pemilik. Klik **Pasang sekarang**.
 5. Selesai. Aplikasi otomatis membuat `.env`, tabel, data awal, akun super admin, dan kunci lisensi. Masuk dengan akun tersebut.
 
+Jika password pemilik hilang, buka `/recover`, masukkan username/password database dari cPanel, lalu tentukan password baru. Tidak perlu terminal.
+
 Tidak perlu membuat `.env`, menjalankan migrasi, atau mengedit file konfigurasi manual.
 
 Persyaratan folder: `storage/`, `config/signing_public_keys.php`, `public/uploads/`, dan `public/cache/` dapat ditulis web server. Halaman instalasi memeriksa ini otomatis.

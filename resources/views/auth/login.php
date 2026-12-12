@@ -54,6 +54,7 @@
                     Masuk
                 </button>
             </form>
+            <p class="mt-4 text-center text-xs text-slate-500"><a href="<?= e(url('/recover')) ?>" class="font-medium text-navy-700 hover:underline">Lupa password pemilik?</a></p>
 
             <?php if (!empty($showSetupLink)): ?>
                 <p class="mt-6 text-center text-xs text-slate-500">Belum ada administrator. <a href="<?= e(url('/setup')) ?>" class="font-medium text-navy-700 hover:underline">Jalankan setup awal</a>.</p>
