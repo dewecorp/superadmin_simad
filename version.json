@@ -1,6 +1,7 @@
 {
-    "version": "1.1.0",
+    "version": "1.1.1",
     "channel": "stable",
-    "commit": "f82a6db8365555495fa74e4ab9896830a2ac7fad",
-    "updated_at": "2026-12-12 17:30:00"
+    "commit": "0715ac92215bf8d53e14ad707913b53070995617",
+    "updated_at": "2026-12-12 17:42:53",
+    "installed_at": "2026-12-12 17:42:53"
 }
