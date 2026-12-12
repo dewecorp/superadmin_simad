@@ -70,12 +70,32 @@ customers 1---* notifications
 - `feature_sync_logs` keeps installation, license, manifest version, payload hash and counts.
 - `installations.feature_config_version` / `feature_sync_requested_at` track the last pulled
   config and a pending manifest sync request.
+- `licenses.license_type` and `update_entitlement` are indexed; perpetual/internal licenses
+  use `9999-12-31` and are not date-expired. `license_tokens` stores issued token hashes.
+- `update_entitlement_histories` is append-only: old/new entitlement, source, notes, admin.
+- `perpetual_upgrade_purchases` links license, package, versions, amount, invoice, payment,
+  and status; entitlement changes only after verified payment.
+- `installation_update_policy_histories` is append-only per installation policy change.
+- `simad_update_clients` records client-side download/install/failure/rollback events with
+  signature/checksum verification, backup paths, health status, and message.
+- `release_target_packages` (release_id, package_id) constrains which packages may install
+  a release; empty means all packages. `software_releases.signature` and
+  `release_files.signature` store Ed25519 signatures over the SHA-256 checksum.
+- `update_deployments` keeps from/target version, signature verification, backup paths,
+  health status, rollback timestamp, and policy snapshot.
+- `simad_update_history` (SIMAD side) records local update actions, verification, backups,
+  health, and messages. Customer data tables are never truncated by the updater.
 - Soft delete columns: customers, institutions, foundations, licenses, subscriptions,
   invoices, tickets, feature_requests, promotions, admins.
 
 ## Status vocabularies
 
 - License: `pending`, `active`, `renewal_due`, `grace`, `expired`, `suspended`, `cancelled`.
+- License model: `subscription`, `perpetual`, `internal`, `trial`.
+- Update entitlement: `none`, `included`, `paid_upgrade`.
+- Update policy: `LATEST_ALLOWED`, `APPROVAL_REQUIRED`, `PINNED_VERSION`.
+- Update client event: `verified`, `downloading`, `installed`, `failed`, `rolled_back`.
+- Perpetual upgrade: `invoiced`, `applied`, `cancelled`.
 - Subscription: `draft`, `active`, `renewal_due`, `grace`, `expired`, `stopped`.
 - Invoice: `unpaid`, `waiting_verification`, `paid`, `rejected`, `expired`, `cancelled`.
 - Payment: `waiting_verification`, `verified`, `rejected`.

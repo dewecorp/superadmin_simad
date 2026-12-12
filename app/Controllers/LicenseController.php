@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Services\LicenseService;
+use App\Services\PerpetualUpgradeService;
 use App\Services\SequenceService;
 
 final class LicenseController extends Controller
@@ -88,6 +89,8 @@ final class LicenseController extends Controller
             'fingerprint' => 'nullable|max:191',
             'starts_at' => 'nullable|date',
             'ends_at' => 'nullable|date',
+            'license_type' => 'nullable|in:subscription,perpetual,internal,trial',
+            'update_entitlement' => 'nullable|in:none,included,paid_upgrade',
             'offline_grace_days' => 'nullable|integer',
             'validation_interval_hours' => 'nullable|integer',
             'notes' => 'nullable',
@@ -136,9 +139,26 @@ final class LicenseController extends Controller
         $installations = Database::fetchAll('SELECT id, installation_id, name, domain FROM installations WHERE customer_id = ? AND deleted_at IS NULL ORDER BY name', [(int) $license['customer_id']]);
         $customers = Database::fetchAll('SELECT id, name, customer_number, type FROM customers WHERE deleted_at IS NULL ORDER BY name');
         $features = Database::fetchAll('SELECT feature FROM package_features WHERE package_id = ? ORDER BY sort_order, id', [(int) $license['package_id']]);
+        $upgradePurchases = Database::fetchAll(
+            'SELECT pup.*, r.name AS release_name FROM perpetual_upgrade_purchases pup
+             LEFT JOIN software_releases r ON r.version = pup.to_version
+             WHERE pup.license_id = ? ORDER BY pup.id DESC LIMIT 20',
+            [(int) $id]
+        );
+        $entitlementHistories = Database::fetchAll(
+            'SELECT ueh.*, a.name AS admin_name FROM update_entitlement_histories ueh
+             LEFT JOIN admins a ON a.id = ueh.admin_id
+             WHERE ueh.license_id = ? ORDER BY ueh.id DESC LIMIT 20',
+            [(int) $id]
+        );
+        $publishedReleases = Database::fetchAll(
+            "SELECT id, version, name FROM software_releases WHERE status = 'published' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50"
+        );
 
         $activationToken = $_SESSION['license_activation_token'][(int) $id] ?? null;
         unset($_SESSION['license_activation_token'][(int) $id]);
+        $perpetualToken = $_SESSION['license_perpetual_token'][(int) $id] ?? ($license['perpetual_token'] ?? null);
+        unset($_SESSION['license_perpetual_token'][(int) $id]);
         $rotatedSecret = $_SESSION['installation_secret'][(int) $license['installation_row_id']] ?? null;
         unset($_SESSION['installation_secret'][(int) $license['installation_row_id']]);
 
@@ -151,7 +171,11 @@ final class LicenseController extends Controller
             'installations' => $installations,
             'customers' => $customers,
             'features' => $features,
+            'upgradePurchases' => $upgradePurchases,
+            'entitlementHistories' => $entitlementHistories,
+            'publishedReleases' => $publishedReleases,
             'activationToken' => $activationToken,
+            'perpetualToken' => $perpetualToken,
             'rotatedSecret' => $rotatedSecret,
             'breadcrumbs' => [['label' => 'Lisensi', 'url' => url('/licenses')], ['label' => $license['license_number']]],
         ]);
@@ -205,6 +229,67 @@ final class LicenseController extends Controller
         $this->audit('license.updated', 'license', $id, 'Lisensi diperbarui: ' . $license['license_number']);
         flash('success', 'Perubahan Disimpan', 'Konfigurasi lisensi diperbarui.');
         redirect('/licenses/' . $id);
+    }
+
+    public function updateEntitlement(string $id): void
+    {
+        $this->authorize('licenses.manage');
+        $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$license) $this->abort(404, 'Lisensi tidak ditemukan.');
+        $entitlement = (string) $this->request->input('update_entitlement', '');
+        try {
+            LicenseService::setUpdateEntitlement((int) $id, $entitlement, 'manual', 'Diubah dari halaman lisensi.', Auth::id());
+            $fresh = Database::fetch('SELECT * FROM licenses WHERE id = ?', [(int) $id]);
+            if ($fresh && LicenseService::isPerpetual($fresh)) {
+                LicenseService::issuePerpetualToken((int) $id, Auth::id());
+            }
+        } catch (\RuntimeException $e) {
+            flash('error', 'Hak Update Gagal Diubah', $e->getMessage());
+            redirect('/licenses/' . $id);
+        }
+        $this->audit('license.update_entitlement', 'license', $id, 'Hak update menjadi ' . $entitlement);
+        flash('success', 'Hak Update Disimpan', 'Entitlement update lisensi diperbarui dan dicatat pada riwayat.');
+        redirect('/licenses/' . $id);
+    }
+
+    public function issueToken(string $id): void
+    {
+        $this->authorize('licenses.manage');
+        try {
+            $result = LicenseService::issuePerpetualToken((int) $id, Auth::id());
+        } catch (\RuntimeException $e) {
+            flash('error', 'Token Perpetual Gagal', $e->getMessage());
+            redirect('/licenses/' . $id);
+        }
+        $_SESSION['license_perpetual_token'][(int) $id] = $result['token'];
+        $this->audit('license.perpetual_token_issued', 'license', $id, 'Token perpetual ditandatangani ulang');
+        flash('success', 'Token Perpetual Dibuat', 'Token ditandatangani Ed25519 dan dapat diverifikasi offline oleh SIMAD.');
+        redirect('/licenses/' . $id);
+    }
+
+    public function upgradePerpetual(string $id): void
+    {
+        $this->authorize('licenses.manage');
+        $data = $this->validateOrBack([
+            'to_version' => 'required|max:30',
+            'amount' => 'nullable|numeric',
+            'notes' => 'nullable|max:255',
+        ], '/licenses/' . $id);
+        try {
+            $result = PerpetualUpgradeService::create(
+                (int) $id,
+                (string) $data['to_version'],
+                isset($data['amount']) && $data['amount'] !== '' ? (float) $data['amount'] : null,
+                Auth::id(),
+                $data['notes'] ?: null
+            );
+        } catch (\RuntimeException $e) {
+            flash('error', 'Upgrade Gagal Diajukan', $e->getMessage());
+            redirect('/licenses/' . $id);
+        }
+        $this->audit('license.perpetual_upgrade_invoiced', 'license', $id, 'Invoice upgrade perpetual ke versi ' . $data['to_version']);
+        flash('success', 'Invoice Upgrade Dibuat', 'Hak update diterapkan hanya setelah pembayaran diverifikasi.');
+        redirect('/finance/invoices/' . $result['invoice_id']);
     }
 
     public function regenerateToken(string $id): void

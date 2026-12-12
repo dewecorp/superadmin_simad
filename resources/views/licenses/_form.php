@@ -50,6 +50,25 @@ $installations = $installations ?? [];
         </div>
         <?php if (!$isEdit): ?>
         <div>
+            <label for="l-model" class="mb-1.5 block text-xs font-medium text-slate-700">Model lisensi</label>
+            <select id="l-model" name="license_type" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <?php foreach (['subscription' => 'Langganan', 'perpetual' => 'Perpetual / lifetime', 'trial' => 'Trial', 'internal' => 'Internal (Owner)'] as $value => $label): ?>
+                    <option value="<?= e($value) ?>" <?= selected(old('license_type', 'subscription'), $value) ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <p class="mt-1 text-[10px] text-slate-400">Internal/trial hanya untuk paket bertanda sesuai.</p>
+        </div>
+        <div>
+            <label for="l-entitlement" class="mb-1.5 block text-xs font-medium text-slate-700">Hak update</label>
+            <select id="l-entitlement" name="update_entitlement" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <?php foreach (['included' => 'Termasuk', 'none' => 'Tanpa update', 'paid_upgrade' => 'Upgrade berbayar'] as $value => $label): ?>
+                    <option value="<?= e($value) ?>" <?= selected(old('update_entitlement', 'included'), $value) ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <?php endif; ?>
+        <?php if (!$isEdit): ?>
+        <div>
             <label for="l-starts" class="mb-1.5 block text-xs font-medium text-slate-700">Mulai berlaku</label>
             <input id="l-starts" name="starts_at" type="date" value="<?= e(old('starts_at', date('Y-m-d'))) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
         </div>

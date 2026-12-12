@@ -128,6 +128,37 @@ SIMAD-side module lives in `D:\laragon\www\simad\features`:
   the gate fails closed if the signed cache is missing, tampered, or older than the offline
   tolerance (default 30 days). No data is deleted when a feature is unavailable.
 
+## Commercial license models and online updates
+
+- `licenses.license_type` is the commercial model: `subscription`, `perpetual`,
+  `internal`, or `trial`. The existing `licenses.type` column stays hosting-only
+  (`cloud` / `self_hosted`). Perpetual and internal licenses use
+  `ends_at = 9999-12-31` and expire only through an explicit status change.
+- `licenses.update_entitlement` is independent from the license model:
+  `none`, `included`, or `paid_upgrade`. Every change writes
+  `update_entitlement_histories` with source, admin, and notes.
+- Perpetual/internal licenses receive an Ed25519-signed token containing the license,
+  installation, package, limits, and feature codes. `storage/keys` holds private keys
+  (gitignored); `config/signing_public_keys.php` is copied to every SIMAD installation
+  for offline verification. Paid perpetual upgrades create an invoice first and only
+  change entitlement after finance verifies payment.
+- `installations.update_policy` is separate from entitlement:
+  `LATEST_ALLOWED`, `APPROVAL_REQUIRED` (default), or `PINNED_VERSION` with
+  `pinned_version`. Changes are recorded in `installation_update_policy_histories`.
+- `software_releases` carries `db_schema_version`, `min_php_version`, `dependencies`,
+  `target_package_codes`, and Ed25519 `signature` metadata; `release_files` carries the
+  same signature for the ZIP. Publishing requires a SHA-256 checksum and, when enabled,
+  a valid signature. Old archives stay in private storage for rollback.
+- `UpdateService` resolves the allowed release, checks entitlement, channel,
+  compatibility, target packages, pinned version, and signature requirement. Both
+  `latest` and `download` enforce the same rules; every download/install/failure is
+  recorded in `simad_update_clients`.
+- SIMAD `features/update_client.php` verifies entitlement/policy, SHA-256, and Ed25519,
+  backs up files and database, enables maintenance mode, runs staged migrations, copies
+  only application files (never `config`, `uploads`, sessions, or customer data), runs a
+  health check, and rolls back files and database on failure. History is stored in
+  `simad_update_history`; `admin/update_center.php` and `scripts/update.php` expose it.
+
 ## Known integration risks
 
 1. **SIMAD is procedural.** The feature client is isolated under `features/` with only two

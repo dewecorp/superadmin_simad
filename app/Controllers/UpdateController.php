@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\UploadService;
+use App\Services\SigningService;
 
 final class UpdateController extends Controller
 {
@@ -78,7 +79,11 @@ final class UpdateController extends Controller
             'bug_fixes' => 'nullable',
             'new_features' => 'nullable',
             'database_changes' => 'nullable',
+            'db_schema_version' => 'nullable|max:30',
             'min_version' => 'nullable|max:30',
+            'min_php_version' => 'nullable|max:30',
+            'dependencies' => 'nullable',
+            'target_package_codes' => 'nullable',
             'is_mandatory' => 'nullable',
         ], '/updates');
         $file = $this->request->file('package');
@@ -90,7 +95,9 @@ final class UpdateController extends Controller
             $stored = UploadService::store($file, 'releases/' . preg_replace('/[^0-9A-Za-z._-]/', '_', $data['version']), (array) config('uploads.release_mimes'), 200 * 1024 * 1024);
             $absolute = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $stored['file_path']);
             $checksum = hash_file('sha256', $absolute);
-            $releaseId = Database::transaction(function () use ($data, $stored, $checksum): int {
+            $signature = SigningService::signFile($absolute, SigningService::RELEASE);
+            $keyId = SigningService::keyId(SigningService::RELEASE);
+            $releaseId = Database::transaction(function () use ($data, $stored, $checksum, $signature, $keyId): int {
                 $now = date('Y-m-d H:i:s');
                 $id = Database::insert('software_releases', [
                     'version' => $data['version'],
@@ -102,7 +109,15 @@ final class UpdateController extends Controller
                     'bug_fixes' => $data['bug_fixes'] ?: null,
                     'new_features' => $data['new_features'] ?: null,
                     'database_changes' => $data['database_changes'] ?: null,
+                    'db_schema_version' => $data['db_schema_version'] ?: null,
                     'min_version' => $data['min_version'] ?: null,
+                    'min_php_version' => $data['min_php_version'] ?: null,
+                    'dependencies' => $this->normalizeJsonInput($data['dependencies'] ?? null),
+                    'target_package_codes' => $this->normalizePackageCodes($data['target_package_codes'] ?? null),
+                    'signature' => $signature,
+                    'signature_algorithm' => 'ed25519',
+                    'signing_key_id' => $keyId,
+                    'signed_at' => $now,
                     'is_mandatory' => !empty($data['is_mandatory']) ? 1 : 0,
                     'status' => 'draft',
                     'created_by' => Auth::id(),
@@ -115,9 +130,14 @@ final class UpdateController extends Controller
                     'file_path' => $stored['file_path'],
                     'file_size' => (int) $stored['size_bytes'],
                     'checksum_sha256' => $checksum,
+                    'signature' => $signature,
+                    'signature_algorithm' => 'ed25519',
+                    'signing_key_id' => $keyId,
+                    'signed_at' => $now,
                     'mime_type' => $stored['mime_type'],
                     'created_at' => $now,
                 ]);
+                $this->syncTargetPackages($id, (array) $this->request->input('package_ids', []));
                 return $id;
             });
         } catch (\Throwable $e) {
@@ -146,12 +166,24 @@ final class UpdateController extends Controller
              FROM installations i JOIN customers c ON c.id = i.customer_id
              WHERE i.deleted_at IS NULL AND i.status = 'active' ORDER BY c.name"
         );
+        $packages = Database::fetchAll(
+            "SELECT p.id, p.code, p.name, p.distribution FROM packages p
+             WHERE p.deleted_at IS NULL AND p.status = 'active' ORDER BY p.name"
+        );
+        $targetPackages = array_map('intval', array_column(
+            Database::fetchAll('SELECT package_id FROM release_target_packages WHERE release_id = ?', [(int) $id]),
+            'package_id'
+        ));
+        $targetCodes = UpdateService::targetPackageCodes((int) $id);
         $this->view('updates/show', [
             'title' => 'Rilis ' . $release['version'],
             'release' => $release,
             'files' => $files,
             'deployments' => $deployments,
             'installations' => $installations,
+            'packages' => $packages,
+            'targetPackages' => $targetPackages,
+            'targetCodes' => $targetCodes,
             'breadcrumbs' => [['label' => 'Rilis & Update', 'url' => url('/updates')], ['label' => $release['version']]],
         ]);
     }
@@ -174,7 +206,11 @@ final class UpdateController extends Controller
             'bug_fixes' => 'nullable',
             'new_features' => 'nullable',
             'database_changes' => 'nullable',
+            'db_schema_version' => 'nullable|max:30',
             'min_version' => 'nullable|max:30',
+            'min_php_version' => 'nullable|max:30',
+            'dependencies' => 'nullable',
+            'target_package_codes' => 'nullable',
             'is_mandatory' => 'nullable',
         ], '/updates/' . $id);
         Database::update('software_releases', [
@@ -186,10 +222,15 @@ final class UpdateController extends Controller
             'bug_fixes' => $data['bug_fixes'] ?: null,
             'new_features' => $data['new_features'] ?: null,
             'database_changes' => $data['database_changes'] ?: null,
+            'db_schema_version' => $data['db_schema_version'] ?: null,
             'min_version' => $data['min_version'] ?: null,
+            'min_php_version' => $data['min_php_version'] ?: null,
+            'dependencies' => $this->normalizeJsonInput($data['dependencies'] ?? null),
+            'target_package_codes' => $this->normalizePackageCodes($data['target_package_codes'] ?? null),
             'is_mandatory' => !empty($data['is_mandatory']) ? 1 : 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $id]);
+        $this->syncTargetPackages((int) $id, (array) $this->request->input('package_ids', []));
         $this->audit('release.updated', 'release', $id, 'Rilis ' . $release['version'] . ' diperbarui');
         flash('success', 'Rilis Diperbarui', 'Metadata rilis disimpan.');
         redirect('/updates/' . $id);
@@ -205,9 +246,14 @@ final class UpdateController extends Controller
             flash('error', 'Paket Tidak Valid', 'Rilis harus memiliki paket dengan checksum SHA-256 sebelum dipublikasikan.');
             redirect('/updates/' . $id);
         }
+        if ((string) setting('update_require_signature', '1') === '1' && empty($release['signature'])) {
+            flash('error', 'Belum Ditandatangani', 'Rilis wajib memiliki tanda tangan digital sebelum dipublikasikan.');
+            redirect('/updates/' . $id);
+        }
         Database::update('software_releases', [
             'status' => 'published',
             'release_date' => $release['release_date'] ?: date('Y-m-d'),
+            'archive_path' => $file['file_path'],
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $id]);
         $this->audit('release.published', 'release', $id, 'Rilis ' . $release['version'] . ' dipublikasikan');
@@ -318,6 +364,83 @@ final class UpdateController extends Controller
         $this->audit('deployment.updated', 'update_deployment', $id, 'Status distribusi menjadi ' . $data['status']);
         flash('success', 'Status Distribusi Disimpan', 'Status deployment diperbarui.');
         back('/updates/deployments');
+    }
+
+    public function sign(string $id): void
+    {
+        $this->authorize('releases.manage');
+        $release = Database::fetch('SELECT * FROM software_releases WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$release) $this->abort(404, 'Rilis tidak ditemukan.');
+        $file = Database::fetch('SELECT * FROM release_files WHERE release_id = ? ORDER BY id LIMIT 1', [(int) $id]);
+        if (!$file) {
+            flash('error', 'Paket Tidak Ada', 'Unggah paket rilis sebelum menandatangani.');
+            redirect('/updates/' . $id);
+        }
+        $absolute = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, (string) $file['file_path']);
+        if (!is_file($absolute)) {
+            flash('error', 'File Hilang', 'File paket rilis tidak ditemukan di penyimpanan.');
+            redirect('/updates/' . $id);
+        }
+        try {
+            $signature = SigningService::signFile($absolute, SigningService::RELEASE);
+            $keyId = SigningService::keyId(SigningService::RELEASE);
+        } catch (\Throwable $e) {
+            flash('error', 'Penandatanganan Gagal', $e->getMessage());
+            redirect('/updates/' . $id);
+        }
+        $now = date('Y-m-d H:i:s');
+        Database::transaction(function () use ($id, $file, $signature, $keyId, $now): void {
+            Database::update('software_releases', [
+                'signature' => $signature,
+                'signature_algorithm' => 'ed25519',
+                'signing_key_id' => $keyId,
+                'signed_at' => $now,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $id]);
+            Database::update('release_files', [
+                'signature' => $signature,
+                'signature_algorithm' => 'ed25519',
+                'signing_key_id' => $keyId,
+                'signed_at' => $now,
+            ], 'id = ?', [(int) $file['id']]);
+        });
+        $this->audit('release.signed', 'release', $id, 'Rilis ' . $release['version'] . ' ditandatangani Ed25519', ['key_id' => $keyId]);
+        flash('success', 'Rilis Ditandatangani', 'Checksum SHA-256 ditandatangani dengan kunci ' . $keyId . '.');
+        redirect('/updates/' . $id);
+    }
+
+    private function normalizeJsonInput(mixed $value): ?string
+    {
+        $value = trim((string) ($value ?? ''));
+        if ($value === '') return null;
+        $decoded = json_decode($value, true);
+        if (!is_array($decoded)) {
+            throw new \InvalidArgumentException('Dependensi harus berupa JSON array/objek yang valid.');
+        }
+        return json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    private function normalizePackageCodes(mixed $value): ?string
+    {
+        $value = trim((string) ($value ?? ''));
+        if ($value === '') return null;
+        $codes = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', $value) ?: [])));
+        return $codes ? json_encode($codes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    }
+
+    private function syncTargetPackages(int $releaseId, array $packageIds): void
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $packageIds), static fn (int $id) => $id > 0)));
+        Database::delete('release_target_packages', 'release_id = ?', [$releaseId]);
+        foreach ($ids as $packageId) {
+            $exists = Database::value('SELECT COUNT(*) FROM packages WHERE id = ? AND deleted_at IS NULL', [$packageId]);
+            if ((int) $exists === 0) continue;
+            Database::insert('release_target_packages', [
+                'release_id' => $releaseId,
+                'package_id' => $packageId,
+                'created_at' => date('Y-m-d H:i:s'),
+            ]);
+        }
     }
 
     public function downloadFile(string $id): void

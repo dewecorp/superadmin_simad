@@ -57,6 +57,25 @@
   signed API sync + replay rejection, UI catalog/package checkbox flow, SIMAD gate
   (allowed/denied/internal/tampered cache/offline expiry/path mapping).
 
+## Phase 9 — Commercial license models & signed online updates (implemented)
+- License models: `subscription`, `perpetual`, `internal`, `trial`; perpetual/internal
+  never expire by date and are revoked only by explicit status.
+- Update entitlement (`none`/`included`/`paid_upgrade`) is separate from license model;
+  every change is recorded. Paid perpetual upgrades create an invoice and apply only
+  after verified payment.
+- Ed25519 perpetual license tokens, locally verifiable by SIMAD without continuous
+  internet. Keys: private under `storage/keys`, public in `config/signing_public_keys.php`.
+- Per-installation update policy (`LATEST_ALLOWED`, `APPROVAL_REQUIRED`,
+  `PINNED_VERSION`), update channel, pinned version, and append-only policy history.
+- Signed releases: SHA-256 checksum, Ed25519 signature, DB schema version, minimum
+  PHP/version, dependencies, target packages, retained archives.
+- API: `GET /api/v1/update/policy`, `GET /api/v1/license/token`; `latest` and
+  `download` enforce entitlement, policy, compatibility, target package, and signature.
+- SIMAD Update Center: signed pull client with backup, maintenance mode, migrations,
+  health check, rollback, local history, admin UI, and CLI.
+- Tests: 17 license/update scenarios, offline signature verification, and all previous
+  registry/API/UI/gate suites.
+
 ## Deferred / requires external configuration
 - Real payment gateway integration (architecture ready: payment provider fields).
 - Email/WhatsApp delivery providers (settings and outbox ready in `notifications`).

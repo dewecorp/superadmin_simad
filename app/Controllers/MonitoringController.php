@@ -9,6 +9,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Services\LicenseService;
+use App\Services\UpdateService;
 
 final class MonitoringController extends Controller
 {
@@ -78,6 +79,19 @@ final class MonitoringController extends Controller
         $licenses = Database::fetchAll('SELECT l.*, p.name AS package_name FROM licenses l JOIN packages p ON p.id = l.package_id WHERE l.installation_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [(int) $id]);
         $heartbeats = Database::fetchAll('SELECT * FROM installation_heartbeats WHERE installation_id = ? ORDER BY received_at DESC LIMIT 100', [(int) $id]);
         $deployments = Database::fetchAll('SELECT ud.*, r.version FROM update_deployments ud JOIN software_releases r ON r.id = ud.release_id WHERE ud.installation_id = ? ORDER BY ud.created_at DESC LIMIT 20', [(int) $id]);
+        $policyHistories = Database::fetchAll(
+            'SELECT h.*, a.name AS admin_name FROM installation_update_policy_histories h
+             LEFT JOIN admins a ON a.id = h.admin_id
+             WHERE h.installation_id = ? ORDER BY h.id DESC LIMIT 20',
+            [(int) $id]
+        );
+        $publishedReleases = Database::fetchAll(
+            "SELECT version, name FROM software_releases WHERE status = 'published' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50"
+        );
+        $clientEvents = Database::fetchAll(
+            'SELECT * FROM simad_update_clients WHERE installation_id = ? ORDER BY id DESC LIMIT 30',
+            [(int) $id]
+        );
         $secret = $_SESSION['installation_secret'][(int) $id] ?? null;
         unset($_SESSION['installation_secret'][(int) $id]);
 
@@ -87,9 +101,42 @@ final class MonitoringController extends Controller
             'licenses' => $licenses,
             'heartbeats' => $heartbeats,
             'deployments' => $deployments,
+            'policyHistories' => $policyHistories,
+            'publishedReleases' => $publishedReleases,
+            'clientEvents' => $clientEvents,
             'rotatedSecret' => $secret,
             'breadcrumbs' => [['label' => 'Monitoring', 'url' => url('/monitoring')], ['label' => $installation['installation_id']]],
         ]);
+    }
+
+    public function updatePolicy(string $id): void
+    {
+        $this->authorize('monitoring.manage');
+        $data = $this->validateOrBack([
+            'update_policy' => 'required|in:LATEST_ALLOWED,APPROVAL_REQUIRED,PINNED_VERSION',
+            'pinned_version' => 'nullable|max:30',
+            'update_channel' => 'required|in:stable,beta,security',
+            'notes' => 'nullable|max:255',
+        ], '/monitoring/' . $id);
+        try {
+            UpdateService::setPolicy(
+                (int) $id,
+                (string) $data['update_policy'],
+                $data['pinned_version'] ?: null,
+                Auth::id(),
+                $data['notes'] ?: null
+            );
+            Database::update('installations', [
+                'update_channel' => $data['update_channel'],
+                'updated_at' => date('Y-m-d H:i:s'),
+            ], 'id = ?', [(int) $id]);
+        } catch (\RuntimeException $e) {
+            flash('error', 'Kebijakan Gagal Disimpan', $e->getMessage());
+            redirect('/monitoring/' . $id);
+        }
+        $this->audit('installation.update_policy_changed', 'installation', $id, 'Kebijakan update menjadi ' . $data['update_policy']);
+        flash('success', 'Kebijakan Update Disimpan', 'Kebijakan per instalasi diperbarui dan dicatat pada riwayat.');
+        redirect('/monitoring/' . $id);
     }
 
     public function rotateSecret(string $id): void

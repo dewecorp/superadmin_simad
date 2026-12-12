@@ -38,6 +38,53 @@ $canManage = Auth::can('monitoring.manage');
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Persetujuan monitoring</p><p class="mt-1.5 text-sm font-semibold <?= $installation['monitoring_consent'] ? 'text-emerald-600' : 'text-amber-600' ?>"><?= $installation['monitoring_consent'] ? 'Disetujui' : 'Belum disetujui' ?></p><p class="text-[10px] text-slate-400">Hanya metadata, tanpa konten</p></div>
 </div>
 
+<section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 class="text-sm font-semibold text-slate-900">Kebijakan Update</h2><p class="mt-1 text-[11px] text-slate-400">Terpisah dari hak update lisensi. Semua perubahan dicatat.</p></div>
+        <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-600"><?= e($installation['update_policy'] ?? 'APPROVAL_REQUIRED') ?></span>
+    </div>
+    <?php if ($canManage): ?>
+    <form action="<?= e(url('/monitoring/' . $installation['id'] . '/update-policy')) ?>" method="post" class="mt-4 grid gap-3 lg:grid-cols-4">
+        <?= csrf_field() ?>
+        <div>
+            <label for="ins-policy" class="mb-1.5 block text-xs font-medium text-slate-700">Kebijakan</label>
+            <select id="ins-policy" name="update_policy" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <?php foreach (['APPROVAL_REQUIRED' => 'Persetujuan Owner', 'LATEST_ALLOWED' => 'Selalu versi terbaru', 'PINNED_VERSION' => 'Pin versi tertentu'] as $value => $label): ?>
+                    <option value="<?= e($value) ?>" <?= selected($installation['update_policy'] ?? 'APPROVAL_REQUIRED', $value) ?>><?= e($label) ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label for="ins-pinned" class="mb-1.5 block text-xs font-medium text-slate-700">Versi pin</label>
+            <select id="ins-pinned" name="pinned_version" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <option value="">Tidak ada</option>
+                <?php foreach ($publishedReleases as $release): ?><option value="<?= e($release['version']) ?>" <?= selected($installation['pinned_version'] ?? '', $release['version']) ?>>v<?= e($release['version']) ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div>
+            <label for="ins-channel" class="mb-1.5 block text-xs font-medium text-slate-700">Channel</label>
+            <select id="ins-channel" name="update_channel" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                <?php foreach (['stable' => 'Stable', 'beta' => 'Beta', 'security' => 'Security'] as $value => $label): ?><option value="<?= e($value) ?>" <?= selected($installation['update_channel'] ?? 'stable', $value) ?>><?= e($label) ?></option><?php endforeach; ?>
+            </select>
+        </div>
+        <div class="flex items-end"><button class="w-full rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800">Simpan kebijakan</button></div>
+        <input type="hidden" name="notes" value="Diubah dari halaman monitoring.">
+    </form>
+    <?php endif; ?>
+    <?php if ($policyHistories): ?>
+    <div class="mt-4 overflow-x-auto border-t border-slate-100 pt-3">
+        <table class="w-full min-w-[620px] text-left text-[11px]">
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="py-1.5">Waktu</th><th class="py-1.5">Lama</th><th class="py-1.5">Baru</th><th class="py-1.5">Pin</th><th class="py-1.5">Oleh</th></tr></thead>
+            <tbody class="divide-y divide-slate-50">
+            <?php foreach ($policyHistories as $history): ?>
+                <tr><td class="py-1.5 text-slate-500"><?= e(datetime_id($history['created_at'])) ?></td><td class="py-1.5"><?= e($history['old_policy'] ?? '—') ?></td><td class="py-1.5 font-medium text-slate-700"><?= e($history['new_policy']) ?></td><td class="py-1.5"><?= e($history['new_pinned_version'] ?: '—') ?></td><td class="py-1.5 text-slate-500"><?= e($history['admin_name'] ?: 'Sistem') ?></td></tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
+</section>
+
 <div class="mt-5 grid gap-5 lg:grid-cols-3">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 class="text-sm font-semibold text-slate-900">Instalasi</h2>
@@ -107,9 +154,35 @@ $canManage = Auth::can('monitoring.manage');
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['backup_status'] ? ucfirst($heartbeat['backup_status']) : '—') ?></td>
                     <td class="px-5 py-3"><?= $heartbeat['license_status'] ? badge((string) $heartbeat['license_status']) : '—' ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['update_status'] ? ucfirst($heartbeat['update_status']) : '—') ?></td>
-                    <td class="px-5 py-3 font-mono text-[10px] text-slate-400"><?= e($heartbeat['ip_address'] ?: '—') ?></td>
+                    <td class="px-5 py-3 font-mono text-[10px] text-slate-400"><?= e($heartbeat['ip_address'] ?: '-') ?></td>
                 </tr>
                 <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
+</section>
+
+<section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div class="border-b border-slate-100 px-5 py-4"><h2 class="text-sm font-semibold text-slate-900">Peristiwa Update Client</h2><p class="text-[11px] text-slate-400">Unduhan, verifikasi tanda tangan, backup, pemasangan, dan rollback yang dilaporkan SIMAD.</p></div>
+    <?php if (empty($clientEvents)): ?>
+        <p class="px-5 py-6 text-center text-xs text-slate-400">Belum ada peristiwa update dari instalasi.</p>
+    <?php else: ?>
+    <div class="overflow-x-auto">
+        <table class="w-full min-w-[820px] text-left text-xs">
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Aksi</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">Tanda tangan</th><th class="px-5 py-3">Health</th><th class="px-5 py-3">Pesan</th></tr></thead>
+            <tbody class="divide-y divide-slate-50">
+            <?php foreach ($clientEvents as $event): ?>
+                <tr>
+                    <td class="px-5 py-3 text-slate-500"><?= e(datetime_id($event['created_at'])) ?></td>
+                    <td class="px-5 py-3 text-slate-600"><?= e(ucfirst($event['action'])) ?></td>
+                    <td class="px-5 py-3"><?= badge((string) $event['status']) ?></td>
+                    <td class="px-5 py-3 font-mono text-[10px] text-slate-600"><?= e($event['from_version'] ?: '-') ?> → <?= e($event['to_version'] ?: '-') ?></td>
+                    <td class="px-5 py-3 <?= $event['signature_verified'] ? 'text-emerald-600' : 'text-slate-400' ?>"><?= $event['signature_verified'] ? 'Terverifikasi' : 'Belum' ?></td>
+                    <td class="px-5 py-3 text-slate-500"><?= e($event['health_status'] ?: '-') ?></td>
+                    <td class="max-w-[260px] truncate px-5 py-3 text-[10px] text-slate-500"><?= e($event['message'] ?: '-') ?></td>
+                </tr>
+            <?php endforeach; ?>
             </tbody>
         </table>
     </div>

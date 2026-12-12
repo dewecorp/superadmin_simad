@@ -75,6 +75,9 @@ $router->post('/licenses', [LicenseController::class, 'store'], ['auth', 'permis
 $router->get('/licenses/{id}', [LicenseController::class, 'show'], ['auth', 'permission:licenses.view']);
 $router->post('/licenses/{id}/update', [LicenseController::class, 'update'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/regenerate-token', [LicenseController::class, 'regenerateToken'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/update-entitlement', [LicenseController::class, 'updateEntitlement'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/issue-token', [LicenseController::class, 'issueToken'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/perpetual-upgrade', [LicenseController::class, 'upgradePerpetual'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/validate', [LicenseController::class, 'validateNow'], ['auth', 'permission:licenses.validate']);
 $router->post('/licenses/{id}/extend', [LicenseController::class, 'extend'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/status', [LicenseController::class, 'changeStatus'], ['auth', 'permission:licenses.manage']);
@@ -124,6 +127,7 @@ $router->get('/updates/deployments', [UpdateController::class, 'deployments'], [
 $router->get('/updates/{id}', [UpdateController::class, 'show'], ['auth', 'permission:releases.view']);
 $router->post('/updates/{id}/update', [UpdateController::class, 'update'], ['auth', 'permission:releases.manage']);
 $router->post('/updates/{id}/publish', [UpdateController::class, 'publish'], ['auth', 'permission:releases.manage']);
+$router->post('/updates/{id}/sign', [UpdateController::class, 'sign'], ['auth', 'permission:releases.manage']);
 $router->post('/updates/{id}/deploy', [UpdateController::class, 'deploy'], ['auth', 'permission:releases.manage']);
 $router->get('/updates/files/{id}', [UpdateController::class, 'downloadFile'], ['auth', 'permission:releases.view']);
 $router->post('/updates/deployments/{id}/status', [UpdateController::class, 'updateDeployment'], ['auth', 'permission:releases.manage']);
@@ -132,6 +136,7 @@ $router->post('/updates/deployments/{id}/status', [UpdateController::class, 'upd
 $router->get('/monitoring', [MonitoringController::class, 'index'], ['auth', 'permission:monitoring.view']);
 $router->get('/monitoring/{id}', [MonitoringController::class, 'show'], ['auth', 'permission:monitoring.view']);
 $router->post('/monitoring/{id}/rotate-secret', [MonitoringController::class, 'rotateSecret'], ['auth', 'permission:monitoring.manage']);
+$router->post('/monitoring/{id}/update-policy', [MonitoringController::class, 'updatePolicy'], ['auth', 'permission:monitoring.manage']);
 
 // Promotions and referrals
 $router->get('/promos', [PromoController::class, 'index'], ['auth', 'permission:promos.view']);

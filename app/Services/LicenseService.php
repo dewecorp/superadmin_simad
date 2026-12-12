@@ -9,6 +9,27 @@ use App\Core\Database;
 
 final class LicenseService
 {
+    public const TYPES = ['subscription', 'perpetual', 'internal', 'trial'];
+    public const UPDATE_ENTITLEMENTS = ['none', 'included', 'paid_upgrade'];
+    public const PERPETUAL_END = '9999-12-31';
+
+    public static function modelOf(array $license): string
+    {
+        $type = (string) ($license['license_type'] ?? '');
+        return in_array($type, self::TYPES, true) ? $type : 'subscription';
+    }
+
+    public static function isPerpetual(array $license): bool
+    {
+        return in_array(self::modelOf($license), ['perpetual', 'internal'], true);
+    }
+
+    public static function updateEntitlement(array $license): string
+    {
+        $value = (string) ($license['update_entitlement'] ?? 'included');
+        return in_array($value, self::UPDATE_ENTITLEMENTS, true) ? $value : 'included';
+    }
+
     public static function effectiveStatus(array $license): string
     {
         $status = (string) $license['status'];
@@ -17,6 +38,14 @@ final class LicenseService
         }
         if (empty($license['activated_at']) && $status === 'pending') {
             return 'pending';
+        }
+        // Perpetual and internal licenses never expire by date. They stay valid
+        // offline and are revoked only by explicit status changes.
+        if (self::isPerpetual($license)) {
+            if (!empty($license['starts_at']) && date('Y-m-d') < (string) $license['starts_at']) {
+                return 'pending';
+            }
+            return 'active';
         }
         $today = date('Y-m-d');
         $ends = (string) $license['ends_at'];
@@ -34,6 +63,7 @@ final class LicenseService
         Database::query(
             "UPDATE licenses SET status = CASE
                 WHEN status IN ('suspended','cancelled') THEN status
+                WHEN license_type IN ('perpetual','internal') THEN (CASE WHEN activated_at IS NULL AND status = 'pending' THEN 'pending' ELSE 'active' END)
                 WHEN activated_at IS NULL AND status = 'pending' THEN 'pending'
                 WHEN CURDATE() > DATE_ADD(ends_at, INTERVAL offline_grace_days DAY) THEN 'expired'
                 WHEN CURDATE() > ends_at THEN 'grace'
@@ -104,8 +134,27 @@ final class LicenseService
             }
 
             $startsAt = $data['starts_at'] ?: date('Y-m-d');
-            $endsAt = $data['ends_at'] ?: date('Y-m-d', strtotime($startsAt . ' +' . ((int) $package['duration_days'] - 1) . ' days'));
+            $requestedType = (string) ($data['license_type'] ?? '');
+            if (!in_array($requestedType, self::TYPES, true)) {
+                $requestedType = (int) ($package['is_internal'] ?? 0) === 1
+                    ? 'internal'
+                    : ((int) ($package['is_trial'] ?? 0) === 1 ? 'trial' : 'subscription');
+            }
+            if ($requestedType === 'internal' && (int) ($package['is_internal'] ?? 0) !== 1) {
+                throw new \RuntimeException('Tipe lisensi internal hanya untuk paket internal.');
+            }
+            if ($requestedType === 'trial' && (int) ($package['is_trial'] ?? 0) !== 1) {
+                throw new \RuntimeException('Tipe lisensi trial hanya untuk paket trial.');
+            }
+            $perpetual = in_array($requestedType, ['perpetual', 'internal'], true);
+            $endsAt = $perpetual
+                ? self::PERPETUAL_END
+                : ($data['ends_at'] ?: date('Y-m-d', strtotime($startsAt . ' +' . ((int) $package['duration_days'] - 1) . ' days')));
             if ($endsAt < $startsAt) throw new \RuntimeException('Tanggal berakhir tidak boleh sebelum tanggal mulai.');
+            $entitlement = (string) ($data['update_entitlement'] ?? 'included');
+            if (!in_array($entitlement, self::UPDATE_ENTITLEMENTS, true)) {
+                $entitlement = 'included';
+            }
 
             $token = bin2hex(random_bytes(32));
             $licenseId = Database::insert('licenses', [
@@ -114,6 +163,9 @@ final class LicenseService
                 'installation_id' => $installationId,
                 'package_id' => (int) $package['id'],
                 'type' => $package['distribution'],
+                'license_type' => $requestedType,
+                'update_entitlement' => $entitlement,
+                'update_entitlement_updated_at' => date('Y-m-d H:i:s'),
                 'domain' => $domain,
                 'fingerprint' => $data['fingerprint'] ?: null,
                 'activation_token_hash' => hash('sha256', $token),
@@ -177,7 +229,7 @@ final class LicenseService
             return [null, 'fingerprint_mismatch', 'Fingerprint instalasi tidak sesuai.'];
         }
 
-        return Database::transaction(function () use ($license, $fingerprint, $version, $ip, $installationPublicId): array {
+        $result = Database::transaction(function () use ($license, $fingerprint, $version, $ip, $installationPublicId): array {
             $secret = ApiGuard::rotateSecret((int) $license['installation_id']);
             $status = self::effectiveStatus(array_merge($license, ['activated_at' => date('Y-m-d H:i:s'), 'status' => 'active']));
             Database::update('licenses', [
@@ -210,6 +262,17 @@ final class LicenseService
             ]);
             return [Database::fetch('SELECT * FROM licenses WHERE id = ?', [(int) $license['id']]), 'activated', 'Aktivasi berhasil.', $secret];
         });
+        $activatedLicense = $result[0];
+        if ($activatedLicense && self::isPerpetual($activatedLicense)) {
+            try {
+                $token = self::issuePerpetualToken((int) $activatedLicense['id']);
+                $result[0] = Database::fetch('SELECT * FROM licenses WHERE id = ?', [(int) $activatedLicense['id']]);
+                $result['perpetual_token'] = $token['token'];
+            } catch (\Throwable $e) {
+                error_log('Perpetual token issue failed: ' . $e->getMessage());
+            }
+        }
+        return $result;
     }
 
     public static function validateLicense(array $license, array $installation, string $ip): array
@@ -259,6 +322,168 @@ final class LicenseService
         $domain = explode('/', $domain)[0];
         $domain = explode(':', $domain)[0];
         return rtrim($domain, '.');
+    }
+
+    public static function packageFeatureCodes(array $package): array
+    {
+        if ((int) ($package['is_internal'] ?? 0) === 1) {
+            $rows = Database::fetchAll(
+                "SELECT code FROM features WHERE deleted_at IS NULL AND status = 'active' ORDER BY code"
+            );
+        } else {
+            $rows = Database::fetchAll(
+                "SELECT f.code FROM package_features pf
+                 JOIN features f ON f.id = pf.feature_id
+                 WHERE pf.package_id = ? AND f.deleted_at IS NULL AND f.status = 'active'
+                 ORDER BY f.code",
+                [(int) $package['id']]
+            );
+        }
+        return array_values(array_unique(array_map(static fn ($row) => (string) $row['code'], $rows)));
+    }
+
+    /**
+     * Signed, locally verifiable license token. Used for perpetual and internal
+     * licenses so they do not require a live Superadmin connection.
+     */
+    public static function issuePerpetualToken(int $licenseId, ?int $adminId = null): array
+    {
+        $license = Database::fetch(
+            'SELECT l.*, i.installation_id AS installation_public_id, pk.code AS package_code, pk.name AS package_name,
+                    pk.distribution, pk.is_internal, pk.is_trial, pk.institution_limit, pk.user_limit, pk.storage_limit_gb
+             FROM licenses l
+             JOIN installations i ON i.id = l.installation_id
+             JOIN packages pk ON pk.id = l.package_id
+             WHERE l.id = ? AND l.deleted_at IS NULL',
+            [$licenseId]
+        );
+        if (!$license) {
+            throw new \RuntimeException('Lisensi tidak ditemukan.');
+        }
+        if (!self::isPerpetual($license)) {
+            throw new \RuntimeException('Token perpetual hanya untuk lisensi perpetual atau internal.');
+        }
+        if (in_array($license['status'], ['cancelled', 'suspended'], true)) {
+            throw new \RuntimeException('Lisensi tidak aktif; token tidak dapat diterbitkan.');
+        }
+        $features = self::packageFeatureCodes([
+            'id' => (int) $license['package_id'],
+            'is_internal' => (int) $license['is_internal'],
+        ]);
+        $payload = [
+            'schema' => 1,
+            'license_number' => (string) $license['license_number'],
+            'license_type' => self::modelOf($license),
+            'installation_id' => (string) $license['installation_public_id'],
+            'customer_id' => (int) $license['customer_id'],
+            'package' => [
+                'id' => (int) $license['package_id'],
+                'code' => (string) $license['package_code'],
+                'name' => (string) $license['package_name'],
+                'distribution' => (string) $license['distribution'],
+                'is_internal' => (int) $license['is_internal'] === 1,
+                'is_trial' => (int) $license['is_trial'] === 1,
+            ],
+            'features' => $features,
+            'limits' => [
+                'institution_limit' => $license['institution_limit'] !== null ? (int) $license['institution_limit'] : null,
+                'user_limit' => $license['user_limit'] !== null ? (int) $license['user_limit'] : null,
+                'storage_limit_gb' => $license['storage_limit_gb'] !== null ? (int) $license['storage_limit_gb'] : null,
+            ],
+            'update_entitlement' => self::updateEntitlement($license),
+            'issued_at' => date(DATE_ATOM),
+            'key_id' => SigningService::keyId(SigningService::LICENSE),
+            'algorithm' => 'ed25519',
+        ];
+        $canonical = SigningService::canonical($payload);
+        $signature = SigningService::sign($canonical, SigningService::LICENSE);
+        $envelope = json_encode([
+            'payload' => base64_encode($canonical),
+            'signature' => $signature,
+            'key_id' => $payload['key_id'],
+            'algorithm' => 'ed25519',
+        ], JSON_UNESCAPED_SLASHES);
+        if ($envelope === false) {
+            throw new \RuntimeException('Token lisensi gagal dibuat.');
+        }
+        $now = date('Y-m-d H:i:s');
+        Database::update('licenses', [
+            'perpetual_token' => $envelope,
+            'perpetual_issued_at' => $now,
+            'perpetual_payload_hash' => hash('sha256', $canonical),
+            'update_entitlement_updated_at' => $license['update_entitlement_updated_at'] ?: $now,
+            'updated_at' => $now,
+        ], 'id = ?', [$licenseId]);
+        Database::insert('license_tokens', [
+            'license_id' => $licenseId,
+            'token_hash' => hash('sha256', $envelope),
+            'key_id' => (string) $payload['key_id'],
+            'purpose' => 'perpetual',
+            'issued_at' => $now,
+        ]);
+        return ['token' => $envelope, 'payload' => $payload, 'issued_at' => $now];
+    }
+
+    public static function verifyPerpetualToken(string $token): ?array
+    {
+        $envelope = json_decode($token, true);
+        if (!is_array($envelope) || empty($envelope['payload']) || empty($envelope['signature'])) {
+            return null;
+        }
+        $canonical = base64_decode((string) $envelope['payload'], true);
+        if ($canonical === false) {
+            return null;
+        }
+        $valid = SigningService::verify(
+            $canonical,
+            (string) $envelope['signature'],
+            SigningService::LICENSE,
+            isset($envelope['key_id']) ? (string) $envelope['key_id'] : null
+        );
+        if (!$valid) {
+            return null;
+        }
+        $payload = json_decode($canonical, true);
+        return is_array($payload) ? $payload : null;
+    }
+
+    public static function setUpdateEntitlement(int $licenseId, string $entitlement, string $source = 'manual', ?string $notes = null, ?int $adminId = null): void
+    {
+        if (!in_array($entitlement, self::UPDATE_ENTITLEMENTS, true)) {
+            throw new \RuntimeException('Hak update tidak valid.');
+        }
+        $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [$licenseId]);
+        if (!$license) {
+            throw new \RuntimeException('Lisensi tidak ditemukan.');
+        }
+        $old = self::updateEntitlement($license);
+        $now = date('Y-m-d H:i:s');
+        $work = function () use ($licenseId, $entitlement, $source, $notes, $adminId, $old, $now): void {
+            Database::update('licenses', [
+                'update_entitlement' => $entitlement,
+                'update_entitlement_updated_at' => $now,
+                'updated_at' => $now,
+            ], 'id = ?', [$licenseId]);
+            Database::insert('update_entitlement_histories', [
+                'license_id' => $licenseId,
+                'old_entitlement' => $old,
+                'new_entitlement' => $entitlement,
+                'source' => mb_substr($source, 0, 40),
+                'notes' => $notes ? mb_substr($notes, 0, 255) : null,
+                'admin_id' => $adminId,
+                'created_at' => $now,
+            ]);
+        };
+        if (Database::inTransaction()) {
+            $work();
+        } else {
+            Database::transaction($work);
+        }
+    }
+
+    public static function defaultEntitlementFor(string $licenseType): string
+    {
+        return $licenseType === 'internal' ? 'included' : 'included';
     }
 
     public static function extend(int $licenseId, string $newEndsAt): void

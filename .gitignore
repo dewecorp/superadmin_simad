@@ -30,6 +30,8 @@ auth.json
 !/storage/backups/.gitkeep
 /storage/private/*
 !/storage/private/.gitkeep
+/storage/keys/*
+!/storage/keys/.gitkeep
 /storage/cache/*
 /public/uploads/*
 !/public/uploads/.gitkeep

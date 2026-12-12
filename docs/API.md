@@ -109,7 +109,9 @@ Body:
 ```
 
 Sukses `200` mengembalikan `api_secret` di `data`. Respons ditandatangani memakai secret baru.
-Secret tidak dikembalikan lagi pada pemanggilan berikutnya.
+Secret tidak dikembalikan lagi pada pemanggilan berikutnya. Respons juga memuat
+`license_type`, `update_entitlement`, `update_policy`, dan `perpetual_token`
+(khusus lisensi perpetual/internal) agar instalasi dapat memverifikasi lisensi offline.
 
 Kode gagal: `license_not_found`, `license_inactive`, `already_activated`,
 `token_expired`, `invalid_token`, `domain_mismatch`, `fingerprint_mismatch`.
@@ -136,13 +138,24 @@ Respons:
     "valid": true,
     "status": "active",
     "license_number": "LIC-2026-00001",
+    "license_type": "perpetual",
+    "update_entitlement": "paid_upgrade",
     "package": "cloud-professional",
     "package_name": "Cloud Professional",
     "starts_at": "2026-01-01",
-    "ends_at": "2027-01-01",
+    "ends_at": "9999-12-31",
     "offline_grace_days": 30,
     "validation_interval_hours": 24,
     "server_time": "2026-12-11T18:00:00+07:00",
+    "perpetual_token": "{\"payload\":\"...\",\"signature\":\"...\"}",
+    "update_policy": {
+      "name": "APPROVAL_REQUIRED",
+      "entitlement": "paid_upgrade",
+      "allowed": false,
+      "reason": "approval_required",
+      "pinned_version": null,
+      "channel": "stable"
+    },
     "policy": {
       "cache_response": true,
       "grace_days": 30,
@@ -263,25 +276,52 @@ konfigurasi. Semua respons memakai `X-Signature-Response`.
 
 ### `GET /api/v1/release/latest` — bertanda tangan
 
-Mengembalikan rilis yang ditugaskan ke instalasi (status `pending`/`downloading`),
-atau rilis `stable`/`security` terbaru. Jika tidak ada: `data: null`.
+Mengembalikan rilis yang boleh dipasang menurut **hak update lisensi** dan
+**kebijakan update per instalasi** (`LATEST_ALLOWED`, `APPROVAL_REQUIRED`,
+`PINNED_VERSION`). Jika tidak ada rilis yang diizinkan: `data: null` dengan
+`policy.reason` yang menjelaskan alasan.
 
-Field penting: `version`, `min_version`, `is_mandatory`, `database_changes`,
-`file.checksum_sha256`, `file.download_path`.
+Field penting: `version`, `min_version`, `min_php_version`, `db_schema_version`,
+`dependencies`, `target_packages`, `is_mandatory`, `database_changes`,
+`signature`, `signing_key_id`, `file.checksum_sha256`, `file.signature`,
+`file.download_path`.
 
-Instalasi wajib memverifikasi SHA-256 sebelum menerapkan paket. Distribusi bersifat
-pull-based; server tidak menimpa file secara paksa.
+Blok `policy` berisi `name`, `entitlement`, `allowed`, `reason`,
+`pinned_version`, `channel`, `require_signature`, dan `allow_rollback`.
+Instalasi wajib memverifikasi SHA-256 **dan** tanda tangan Ed25519 sebelum
+menerapkan paket. Distribusi bersifat pull-based; server tidak menimpa file
+secara paksa.
+
+### `GET /api/v1/update/policy` — bertanda tangan
+
+Mengembalikan kebijakan update efektif untuk instalasi: `policy`,
+`pinned_version`, `channel`, `entitlement`, `license_type`, `allowed`, `reason`,
+`latest_allowed_version`, `require_signature`, `allow_rollback`, dan
+`retain_archives`. Endpoint ini tidak mengunduh paket.
+
+### `GET /api/v1/license/token` — bertanda tangan
+
+Menerbitkan token lisensi perpetual/internal yang ditandatangani Ed25519.
+Hanya tersedia untuk lisensi perpetual atau internal yang tidak dibatalkan.
+Token dapat diverifikasi offline memakai public key `simad-license-v1`.
+Lisensi langganan/trial menerima `code: not_perpetual`.
 
 ### `GET /api/v1/release/download/{id}` — bertanda tangan
 
-Mengunduh paket ZIP rilis terpublikasi. Header tambahan:
+Mengunduh paket ZIP rilis terpublikasi. Server memeriksa ulang hak update,
+kebijakan instalasi, kompatibilitas versi, paket target, dan kewajiban tanda
+tangan sebelum menyajikan file. Header tambahan:
 
 ```
 X-Checksum-Sha256: <checksum>
 X-Release-Version: <version>
+X-Signature: <ed25519 signature over checksum>
+X-Signature-Algorithm: ed25519
+X-Signing-Key-Id: simad-release-v1
 ```
 
-Verifikasi checksum setelah unduhan. File tidak disajikan dari direktori publik.
+Verifikasi checksum dan tanda tangan setelah unduhan. File tidak disajikan dari
+direktori publik. Setiap unduhan dicatat pada `simad_update_clients`.
 
 ### `POST /api/v1/update/report` — bertanda tangan
 
@@ -292,13 +332,20 @@ Body:
   "release_id": 12,
   "version": "1.2.0",
   "status": "installed",
+  "signature_verified": 1,
+  "checksum_verified": 1,
+  "health_status": "ok",
+  "backup_path": "files-20261212-101500.zip",
+  "backup_db_path": "db-20261212-101500.sql",
   "error_message": ""
 }
 ```
 
-Status: `downloading`, `installed`, `failed`, `rolled_back`.
-Hanya deployment yang memang ditugaskan ke instalasi tersebut yang dapat diperbarui.
-Status `installed` memperbarui `installations.app_version`.
+Status: `verified`, `downloading`, `installed`, `failed`, `rolled_back`.
+Hanya deployment yang memang ditugaskan atau diizinkan kebijakan yang dapat
+diperbarui. Status `installed` memperbarui `installations.app_version`,
+`current_release_id`, dan mematikan maintenance mode. Semua peristiwa masuk
+`simad_update_clients`; kegagalan menyimpan pesan untuk diagnosis.
 
 ## Alur aktivasi yang disarankan
 

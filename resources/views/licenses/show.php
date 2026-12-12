@@ -1,8 +1,10 @@
 <?php
 use App\Core\Auth;
+use App\Services\LicenseService;
 $canManage = Auth::can('licenses.manage');
 $canValidate = Auth::can('licenses.validate');
 $active = in_array($license['status'], ['active', 'renewal_due', 'grace'], true);
+$perpetual = LicenseService::isPerpetual($license);
 $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(date('Y-m-d'))) / 86400);
 ?>
 <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -12,7 +14,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
             <div class="grid h-12 w-12 shrink-0 place-items-center rounded-2xl <?= $active ? 'bg-emerald-600' : 'bg-navy-900' ?> text-white"><i data-lucide="key-round" class="h-6 w-6"></i></div>
             <div>
                 <div class="flex flex-wrap items-center gap-2"><h1 class="text-xl font-semibold tracking-tight text-slate-900"><?= e($license['license_number']) ?></h1><?= badge($license['status']) ?></div>
-                <p class="mt-1 text-xs text-slate-500"><?= e($license['customer_name']) ?> · <?= e($license['package_name']) ?> · <?= $license['type'] === 'cloud' ? 'Cloud' : 'Self-Hosted' ?></p>
+                <p class="mt-1 text-xs text-slate-500"><?= e($license['customer_name']) ?> · <?= e($license['package_name']) ?> · <?= $license['type'] === 'cloud' ? 'Cloud' : 'Self-Hosted' ?> · <?= e(ucfirst(LicenseService::modelOf($license))) ?></p>
             </div>
         </div>
     </div>
@@ -55,8 +57,35 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
 </div>
 <?php endif; ?>
 
+<?php if ($perpetual && $perpetualToken): ?>
+<div class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold text-emerald-900">Token lisensi perpetual (Ed25519)</p>
+            <p class="mt-1 text-[11px] text-emerald-800">Dapat diverifikasi offline oleh SIMAD tanpa koneksi berkelanjutan. Tanda tangan tidak dirahasiakan.</p>
+        </div>
+        <?php if ($canManage): ?>
+        <form action="<?= e(url('/licenses/' . $license['id'] . '/issue-token')) ?>" method="post">
+            <?= csrf_field() ?><button class="rounded-xl bg-emerald-700 px-3 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800">Terbitkan ulang</button>
+        </form>
+        <?php endif; ?>
+    </div>
+    <div class="mt-3 flex items-center gap-2">
+        <code class="max-h-24 flex-1 overflow-auto break-all rounded-xl bg-white px-3 py-2.5 text-[10px] text-emerald-900 ring-1 ring-emerald-200"><?= e($perpetualToken) ?></code>
+        <button type="button" data-copy="<?= e($perpetualToken) ?>" class="rounded-xl bg-emerald-600 px-3 py-2 text-xs font-semibold text-white">Salin</button>
+    </div>
+</div>
+<?php elseif ($perpetual && $canManage): ?>
+<div class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div><p class="text-xs font-semibold text-emerald-900">Lisensi perpetual belum memiliki token</p><p class="mt-1 text-[11px] text-emerald-800">Terbitkan token agar SIMAD dapat memverifikasi lisensi secara offline.</p></div>
+        <form action="<?= e(url('/licenses/' . $license['id'] . '/issue-token')) ?>" method="post"><?= csrf_field() ?><button class="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-semibold text-white">Terbitkan token</button></form>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Berakhir</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= e(date_id($license['ends_at'])) ?></p><p class="text-[10px] <?= $daysLeft <= 30 ? 'text-amber-600' : 'text-slate-400' ?>"><?= $daysLeft >= 0 ? $daysLeft . ' hari lagi' : 'lewat ' . abs($daysLeft) . ' hari' ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Berakhir</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= $perpetual ? 'Selamanya' : e(date_id($license['ends_at'])) ?></p><p class="text-[10px] <?= !$perpetual && $daysLeft <= 30 ? 'text-amber-600' : 'text-slate-400' ?>"><?= $perpetual ? 'Verifikasi offline' : ($daysLeft >= 0 ? $daysLeft . ' hari lagi' : 'lewat ' . abs($daysLeft) . ' hari') ?></p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Validasi terakhir</p><p class="mt-1.5 text-sm font-semibold text-slate-900"><?= e($license['last_validated_at'] ? ago($license['last_validated_at']) : 'Belum ada') ?></p><p class="text-[10px] text-slate-400">Interval <?= (int) $license['validation_interval_hours'] ?> jam</p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Toleransi offline</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= (int) $license['offline_grace_days'] ?> hari</p><p class="text-[10px] text-slate-400">Tanpa hapus data otomatis</p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Aktivasi</p><p class="mt-1.5 text-sm font-semibold text-slate-900"><?= e($license['activated_at'] ? date_id($license['activated_at']) : 'Belum') ?></p><p class="text-[10px] text-slate-400"><?= e($license['installation_name']) ?></p></div>
@@ -83,6 +112,8 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
         <h2 class="text-sm font-semibold text-slate-900">Paket & Hak</h2>
         <dl class="mt-4 space-y-3 text-xs">
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Paket</dt><dd class="text-right text-slate-700"><?= e($license['package_name']) ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Model lisensi</dt><dd class="text-right text-slate-700"><?= e(ucfirst(LicenseService::modelOf($license))) ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Hak update</dt><dd class="text-right text-slate-700"><?= e(['none' => 'Tanpa update', 'included' => 'Termasuk', 'paid_upgrade' => 'Upgrade berbayar'][LicenseService::updateEntitlement($license)] ?? 'Termasuk') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Kode</dt><dd class="text-right font-mono text-[11px] text-slate-600"><?= e($license['package_code']) ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Batas lembaga</dt><dd class="text-right text-slate-700"><?= $license['institution_limit'] ? (int) $license['institution_limit'] : 'Tanpa batas' ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Batas pengguna</dt><dd class="text-right text-slate-700"><?= $license['user_limit'] ? (int) $license['user_limit'] : 'Tanpa batas' ?></dd></div>
@@ -112,6 +143,76 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
         <?php if ($license['notes']): ?><div class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600"><?= nl2br(e($license['notes'])) ?></div><?php endif; ?>
     </section>
 </div>
+
+<section class="mt-5 grid gap-5 lg:grid-cols-2">
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+        <h2 class="text-sm font-semibold text-slate-900">Hak Update & Upgrade</h2>
+        <p class="mt-1 text-[11px] text-slate-400">Hak update terpisah dari model lisensi. Perubahan dicatat pada riwayat.</p>
+        <?php if ($canManage): ?>
+        <form action="<?= e(url('/licenses/' . $license['id'] . '/update-entitlement')) ?>" method="post" class="mt-4 flex flex-wrap items-end gap-3">
+            <?= csrf_field() ?>
+            <div class="min-w-[180px] flex-1">
+                <label for="lic-entitlement" class="mb-1.5 block text-xs font-medium text-slate-700">Hak update</label>
+                <select id="lic-entitlement" name="update_entitlement" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    <?php foreach (['included' => 'Termasuk update', 'none' => 'Tanpa update', 'paid_upgrade' => 'Upgrade berbayar'] as $value => $label): ?>
+                        <option value="<?= e($value) ?>" <?= selected(LicenseService::updateEntitlement($license), $value) ?>><?= e($label) ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800">Simpan hak</button>
+        </form>
+        <?php endif; ?>
+        <?php if ($canManage && LicenseService::modelOf($license) === 'perpetual'): ?>
+        <form action="<?= e(url('/licenses/' . $license['id'] . '/perpetual-upgrade')) ?>" method="post" class="mt-4 space-y-3 border-t border-slate-100 pt-4">
+            <?= csrf_field() ?>
+            <p class="text-xs font-semibold text-slate-700">Ajukan upgrade perpetual</p>
+            <div class="grid gap-3 sm:grid-cols-2">
+                <div>
+                    <label for="lic-upgrade-version" class="mb-1.5 block text-xs font-medium text-slate-700">Versi tujuan</label>
+                    <select id="lic-upgrade-version" name="to_version" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                        <option value="">Pilih rilis terpublikasi</option>
+                        <?php foreach ($publishedReleases as $release): ?><option value="<?= e($release['version']) ?>">v<?= e($release['version']) ?> — <?= e($release['name']) ?></option><?php endforeach; ?>
+                    </select>
+                </div>
+                <div>
+                    <label for="lic-upgrade-amount" class="mb-1.5 block text-xs font-medium text-slate-700">Harga (opsional)</label>
+                    <input id="lic-upgrade-amount" name="amount" type="number" min="0" step="1" placeholder="Mengikuti paket" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                </div>
+            </div>
+            <input type="hidden" name="notes" value="Upgrade perpetual dari halaman lisensi.">
+            <button class="rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-800">Buat invoice upgrade</button>
+            <p class="text-[10px] text-slate-400">Hak update baru aktif setelah pembayaran diverifikasi finance.</p>
+        </form>
+        <?php endif; ?>
+        <?php if ($upgradePurchases): ?>
+        <div class="mt-4 overflow-x-auto border-t border-slate-100 pt-3">
+            <table class="w-full text-left text-[11px]">
+                <thead class="text-[10px] uppercase text-slate-400"><tr><th class="py-1.5">Upgrade</th><th class="py-1.5">Versi</th><th class="py-1.5">Status</th><th class="py-1.5 text-right">Invoice</th></tr></thead>
+                <tbody class="divide-y divide-slate-50">
+                <?php foreach ($upgradePurchases as $purchase): ?>
+                    <tr><td class="py-1.5 font-mono text-[10px] text-slate-500"><?= e($purchase['purchase_number']) ?></td><td class="py-1.5">v<?= e($purchase['to_version']) ?></td><td class="py-1.5"><?= badge($purchase['status']) ?></td><td class="py-1.5 text-right"><?= $purchase['invoice_id'] ? '<a class="text-navy-700 hover:underline" href="' . e(url('/finance/invoices/' . $purchase['invoice_id'])) . '">Lihat</a>' : '—' ?></td></tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </div>
+    <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+        <h2 class="text-sm font-semibold text-slate-900">Riwayat Hak Update</h2>
+        <?php if (empty($entitlementHistories)): ?>
+            <p class="mt-4 text-xs text-slate-400">Belum ada perubahan hak update.</p>
+        <?php else: ?>
+        <div class="mt-3 space-y-2">
+            <?php foreach ($entitlementHistories as $history): ?>
+            <div class="rounded-xl border border-slate-100 p-2.5 text-[11px]">
+                <div class="flex items-center justify-between gap-2"><span class="font-medium text-slate-700"><?= e($history['old_entitlement'] ?? '—') ?> → <?= e($history['new_entitlement']) ?></span><span class="text-[10px] text-slate-400"><?= e(datetime_id($history['created_at'])) ?></span></div>
+                <p class="mt-0.5 text-[10px] text-slate-500"><?= e($history['source']) ?><?= $history['admin_name'] ? ' · ' . e($history['admin_name']) : '' ?><?= $history['notes'] ? ' · ' . e($history['notes']) : '' ?></p>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
+    </div>
+</section>
 
 <section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card" data-tabs>
     <div class="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 pt-3">

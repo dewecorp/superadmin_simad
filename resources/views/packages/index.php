@@ -16,14 +16,24 @@
     <?php if (empty($packages)): ?>
         <div class="md:col-span-2 xl:col-span-3 rounded-2xl border border-slate-200 bg-white shadow-card"><?= component('empty-state', ['icon' => 'package-open', 'title' => 'Belum ada paket', 'message' => 'Buat paket dan atur harga sebelum menerbitkan lisensi.']) ?></div>
     <?php else: foreach ($packages as $package): ?>
-        <?php $pkFeatures = $features[(int) $package['id']] ?? []; ?>
+        <?php $pkFeatures = $features[(int) $package['id']] ?? []; $isPerpetual = ($package['sale_model'] ?? 'subscription') === 'perpetual'; ?>
         <section class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
             <div class="flex items-start justify-between gap-2">
                 <div><h2 class="text-sm font-semibold text-slate-900"><?= e($package['name']) ?></h2><p class="mt-0.5 text-[10px] text-slate-400"><?= e($package['product_name']) ?> · <?= e($package['code']) ?></p></div>
-                <?= badge($package['status']) ?>
+                <div class="flex shrink-0 flex-col items-end gap-1">
+                    <span class="rounded-full px-2.5 py-1 text-[10px] font-medium ring-1 ring-inset <?= $isPerpetual ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-sky-50 text-sky-700 ring-sky-600/20' ?>"><?= $isPerpetual ? 'Jual putus' : 'Langganan' ?></span>
+                    <?= badge($package['status']) ?>
+                </div>
             </div>
             <div class="mt-4">
-                <?php if ((float) $package['regular_price'] > 0): ?>
+                <?php if ($isPerpetual): ?>
+                    <?php if ((float) $package['perpetual_price'] > 0): ?>
+                        <p class="text-2xl font-semibold tracking-tight text-slate-900"><?= money($package['perpetual_price']) ?><span class="text-xs font-normal text-slate-400"> sekali bayar / lifetime</span></p>
+                        <?php if ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['perpetual_price']): ?><p class="text-[11px] text-emerald-700">Promo <?= money($package['promo_price']) ?></p><?php endif; ?>
+                    <?php else: ?>
+                        <p class="rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800">Harga jual putus belum diatur</p>
+                    <?php endif; ?>
+                <?php elseif ((float) $package['regular_price'] > 0): ?>
                     <p class="text-2xl font-semibold tracking-tight text-slate-900"><?= money($package['regular_price']) ?><span class="text-xs font-normal text-slate-400"> / <?= (int) $package['duration_days'] ?> hari</span></p>
                     <?php if ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']): ?><p class="text-[11px] text-emerald-700">Promo <?= money($package['promo_price']) ?></p><?php endif; ?>
                 <?php else: ?>

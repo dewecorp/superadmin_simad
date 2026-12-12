@@ -97,7 +97,13 @@ final class SubscriptionController extends Controller
             redirect('/subscriptions');
         }
         $isInternal = (int) ($package['is_internal'] ?? 0) === 1;
-        if (!$isInternal && (float) $package['regular_price'] <= 0) {
+        $billingModel = ($package['sale_model'] ?? 'subscription') === 'perpetual' ? 'perpetual' : 'subscription';
+        if ($billingModel === 'perpetual') {
+            if ((float) $package['perpetual_price'] <= 0) {
+                flash('error', 'Harga Jual Putus Belum Diatur', 'Atur harga jual putus (lifetime) pada paket terlebih dahulu.');
+                redirect('/subscriptions');
+            }
+        } elseif (!$isInternal && (float) $package['regular_price'] <= 0) {
             flash('error', 'Harga Belum Diatur', 'Atur harga reguler paket terlebih dahulu.');
             redirect('/subscriptions');
         }
@@ -112,21 +118,32 @@ final class SubscriptionController extends Controller
         } else {
             $licenseId = 0;
         }
+        if ($billingModel === 'perpetual' && $licenseId <= 0) {
+            flash('error', 'Lisensi Wajib Dipilih', 'Paket jual putus membutuhkan lisensi. Terbitkan lisensi perpetual untuk pelanggan ini terlebih dahulu.');
+            redirect('/subscriptions');
+        }
 
         $startsAt = $data['starts_at'];
-        $endsAt = $data['ends_at'] ?: date('Y-m-d', strtotime($startsAt . ' +' . ((int) $package['duration_days'] - 1) . ' days'));
+        $endsAt = $billingModel === 'perpetual'
+            ? LicenseService::PERPETUAL_END
+            : ($data['ends_at'] ?: date('Y-m-d', strtotime($startsAt . ' +' . ((int) $package['duration_days'] - 1) . ' days')));
         if ($endsAt < $startsAt) {
             flash('error', 'Periode Tidak Valid', 'Tanggal berakhir tidak boleh sebelum tanggal mulai.');
             redirect('/subscriptions');
         }
-        $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['regular_price']) ? $package['promo_price'] : $package['regular_price']);
+        if ($billingModel === 'perpetual') {
+            $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['perpetual_price']) ? $package['promo_price'] : $package['perpetual_price']);
+        } else {
+            $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['regular_price']) ? $package['promo_price'] : $package['regular_price']);
+        }
 
         try {
-            $result = Database::transaction(function () use ($data, $customer, $package, $licenseId, $startsAt, $endsAt, $price, $isInternal): array {
+            $result = Database::transaction(function () use ($data, $customer, $package, $licenseId, $startsAt, $endsAt, $price, $isInternal, $billingModel): array {
                 $subscriptionId = Database::insert('subscriptions', [
                     'subscription_number' => SequenceService::next('SUB', 'subscriptions', 'subscription_number'),
                     'customer_id' => (int) $customer['id'],
                     'package_id' => (int) $package['id'],
+                    'billing_model' => $billingModel,
                     'license_id' => $licenseId ?: null,
                     'starts_at' => $startsAt,
                     'ends_at' => $endsAt,
@@ -143,7 +160,14 @@ final class SubscriptionController extends Controller
                 $invoiceId = 0;
                 if ($isInternal) {
                     if ($licenseId > 0) {
-                        Database::update('licenses', ['status' => 'active', 'ends_at' => $endsAt, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$licenseId]);
+                        Database::update('licenses', [
+                            'status' => 'active',
+                            'license_type' => 'internal',
+                            'update_entitlement' => 'included',
+                            'ends_at' => LicenseService::PERPETUAL_END,
+                            'update_entitlement_updated_at' => date('Y-m-d H:i:s'),
+                            'updated_at' => date('Y-m-d H:i:s'),
+                        ], 'id = ?', [$licenseId]);
                     }
                     Database::insert('subscription_histories', [
                         'subscription_id' => $subscriptionId,
@@ -160,7 +184,18 @@ final class SubscriptionController extends Controller
                     ]);
                     return ['subscription_id' => $subscriptionId, 'invoice_id' => 0, 'internal' => true];
                 }
-                $invoiceId = InvoiceService::createSubscriptionInvoice($subscriptionId, 'new', $startsAt, $endsAt, $price, null, 'Tagihan langganan awal. Hak aktif setelah pembayaran diverifikasi.');
+                $isPerpetualSale = $billingModel === 'perpetual';
+                $invoiceId = InvoiceService::createSubscriptionInvoice(
+                    $subscriptionId,
+                    $isPerpetualSale ? 'perpetual' : 'new',
+                    $startsAt,
+                    $endsAt,
+                    $price,
+                    null,
+                    $isPerpetualSale
+                        ? 'Tagihan lisensi jual putus (lifetime). Lisensi aktif selamanya setelah pembayaran diverifikasi.'
+                        : 'Tagihan langganan awal. Hak aktif setelah pembayaran diverifikasi.'
+                );
                 $invoice = Database::fetch('SELECT total_amount FROM invoices WHERE id = ?', [$invoiceId]);
                 Database::update('subscriptions', ['total_amount' => (float) $invoice['total_amount'], 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$subscriptionId]);
                 Database::insert('subscription_histories', [
@@ -172,7 +207,7 @@ final class SubscriptionController extends Controller
                     'old_ends_at' => null,
                     'new_ends_at' => $endsAt,
                     'amount' => $price,
-                    'notes' => 'Langganan dibuat; menunggu pembayaran.',
+                    'notes' => $isPerpetualSale ? 'Lisensi jual putus dibuat; menunggu pembayaran.' : 'Langganan dibuat; menunggu pembayaran.',
                     'admin_id' => Auth::id(),
                     'created_at' => date('Y-m-d H:i:s'),
                 ]);
@@ -187,7 +222,13 @@ final class SubscriptionController extends Controller
             flash('success', 'Langganan Internal Aktif', 'Paket Internal mendapat seluruh fitur yang disetujui Owner tanpa tagihan langganan.');
             redirect('/subscriptions');
         }
-        flash('success', 'Langganan Dibuat', 'Invoice awal dibuat. Langganan aktif setelah pembayaran diverifikasi.');
+        flash(
+            'success',
+            $billingModel === 'perpetual' ? 'Penjualan Jual Putus Dibuat' : 'Langganan Dibuat',
+            $billingModel === 'perpetual'
+                ? 'Invoice jual putus dibuat. Lisensi perpetual aktif setelah pembayaran diverifikasi.'
+                : 'Invoice awal dibuat. Langganan aktif setelah pembayaran diverifikasi.'
+        );
         redirect('/finance/invoices/' . $result['invoice_id']);
     }
 
@@ -213,7 +254,7 @@ final class SubscriptionController extends Controller
                 $now = date('Y-m-d H:i:s');
                 Database::update('subscriptions', ['status' => 'active', 'ends_at' => $end, 'price' => 0, 'total_amount' => 0, 'updated_at' => $now], 'id = ?', [(int) $subscription['id']]);
                 if ($subscription['license_id']) {
-                    Database::update('licenses', ['status' => 'active', 'ends_at' => $end, 'updated_at' => $now], 'id = ?', [(int) $subscription['license_id']]);
+                    Database::update('licenses', ['status' => 'active', 'license_type' => 'internal', 'ends_at' => LicenseService::PERPETUAL_END, 'updated_at' => $now], 'id = ?', [(int) $subscription['license_id']]);
                 }
                 Database::insert('subscription_histories', [
                     'subscription_id' => (int) $subscription['id'],
@@ -286,9 +327,12 @@ final class SubscriptionController extends Controller
                 'updated_at' => $now,
             ], 'id = ?', [(int) $subscription['id']]);
             if ($subscription['license_id']) {
+                $newLicenseType = (int) ($package['is_internal'] ?? 0) === 1 ? 'internal' : ((int) ($package['is_trial'] ?? 0) === 1 ? 'trial' : 'subscription');
                 Database::update('licenses', [
                     'package_id' => (int) $package['id'],
                     'type' => $package['distribution'],
+                    'license_type' => $newLicenseType,
+                    'ends_at' => $newLicenseType === 'internal' ? LicenseService::PERPETUAL_END : $subscription['ends_at'],
                     'updated_at' => $now,
                 ], 'id = ?', [(int) $subscription['license_id']]);
             }

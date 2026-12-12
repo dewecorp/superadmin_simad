@@ -232,6 +232,10 @@ final class InvoiceService
 
     private static function applyEntitlement(array $invoice, float $amount): void
     {
+        if (!empty($invoice['upgrade_purchase_id'])) {
+            PerpetualUpgradeService::applyForInvoice($invoice);
+            return;
+        }
         if (!$invoice['subscription_id'] || !$invoice['period_start'] || !$invoice['period_end']) {
             return;
         }

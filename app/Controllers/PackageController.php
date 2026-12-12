@@ -81,6 +81,10 @@ final class PackageController extends Controller
             'distribution' => 'required|in:cloud,self_hosted',
             'promo_price' => 'required|numeric',
             'regular_price' => 'required|numeric',
+            'perpetual_price' => 'nullable|numeric',
+            'update_upgrade_price' => 'nullable|numeric',
+            'sale_model' => 'nullable|in:subscription,perpetual',
+            'perpetual_update_entitlement' => 'nullable|in:none,included,paid_upgrade',
             'duration_days' => 'required|integer',
             'activation_fee' => 'nullable|numeric',
             'institution_limit' => 'nullable|integer',
@@ -94,14 +98,21 @@ final class PackageController extends Controller
         $featureCodes = array_values(array_unique(array_map('strval', (array) $this->request->input('feature_codes', []))));
         $isInternal = $this->request->boolean('is_internal') ? 1 : 0;
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
-        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial): int {
+        $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
+        $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
+        $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
+        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): int {
             $id = Database::insert('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
                 'code' => strtolower((string) $data['code']),
+                'sale_model' => $saleModel,
                 'distribution' => $data['distribution'],
                 'promo_price' => (float) $data['promo_price'],
                 'regular_price' => (float) $data['regular_price'],
+                'perpetual_price' => (float) ($data['perpetual_price'] ?? 0),
+                'update_upgrade_price' => (float) ($data['update_upgrade_price'] ?? 0),
+                'perpetual_update_entitlement' => $perpetualEntitlement,
                 'duration_days' => max(1, (int) $data['duration_days']),
                 'activation_fee' => (float) ($data['activation_fee'] ?? 0),
                 'institution_limit' => $data['institution_limit'] !== null && $data['institution_limit'] !== '' ? (int) $data['institution_limit'] : null,
@@ -136,6 +147,10 @@ final class PackageController extends Controller
             'distribution' => 'required|in:cloud,self_hosted',
             'promo_price' => 'required|numeric',
             'regular_price' => 'required|numeric',
+            'perpetual_price' => 'nullable|numeric',
+            'update_upgrade_price' => 'nullable|numeric',
+            'sale_model' => 'nullable|in:subscription,perpetual',
+            'perpetual_update_entitlement' => 'nullable|in:none,included,paid_upgrade',
             'duration_days' => 'required|integer',
             'activation_fee' => 'nullable|numeric',
             'institution_limit' => 'nullable|integer',
@@ -149,14 +164,21 @@ final class PackageController extends Controller
         $featureCodes = array_values(array_unique(array_map('strval', (array) $this->request->input('feature_codes', []))));
         $isInternal = $this->request->boolean('is_internal') ? 1 : 0;
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
-        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial): void {
+        $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
+        $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
+        $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
+        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): void {
             Database::update('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
                 'code' => strtolower((string) $data['code']),
+                'sale_model' => $saleModel,
                 'distribution' => $data['distribution'],
                 'promo_price' => (float) $data['promo_price'],
                 'regular_price' => (float) $data['regular_price'],
+                'perpetual_price' => (float) ($data['perpetual_price'] ?? 0),
+                'update_upgrade_price' => (float) ($data['update_upgrade_price'] ?? 0),
+                'perpetual_update_entitlement' => $perpetualEntitlement,
                 'duration_days' => max(1, (int) $data['duration_days']),
                 'activation_fee' => (float) ($data['activation_fee'] ?? 0),
                 'institution_limit' => $data['institution_limit'] !== null && $data['institution_limit'] !== '' ? (int) $data['institution_limit'] : null,
@@ -194,6 +216,24 @@ final class PackageController extends Controller
         $this->audit('package.deleted', 'package', $id, 'Paket dihapus: ' . $package['name'], ['config_version' => (int) $version['version']]);
         flash('success', 'Paket Dihapus', 'Paket berhasil dihapus.');
         redirect('/packages');
+    }
+
+    private function saleModel(string $value): string
+    {
+        return $value === 'perpetual' ? 'perpetual' : 'subscription';
+    }
+
+    private function perpetualEntitlement(string $value): string
+    {
+        return in_array($value, ['none', 'included', 'paid_upgrade'], true) ? $value : 'included';
+    }
+
+    private function guardPerpetualPrice(string $saleModel, string $status, float $perpetualPrice): void
+    {
+        if ($saleModel === 'perpetual' && $status === 'active' && $perpetualPrice <= 0) {
+            flash('error', 'Harga Jual Putus Belum Diatur', 'Isi harga jual putus (lifetime) sebelum mengaktifkan paket ini.');
+            redirect('/packages');
+        }
     }
 
     private function saveFeatures(int $packageId, array $featureCodes, string $features): void

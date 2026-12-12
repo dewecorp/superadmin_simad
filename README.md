@@ -101,12 +101,19 @@ docs/             arsitektur, ERD, roadmap, dokumentasi API
 - Pengaturan sinkronisasi SIMAD: kebijakan permintaan manifest, toleransi cache offline,
   status setiap instalasi hosting, dan permintaan sinkronisasi per instalasi
 - Lisensi: aktivasi, token sekali pakai, validasi, perpanjangan, transfer domain, rotasi secret
+- Model lisensi: langganan, perpetual/lifetime, internal Owner, trial; token perpetual Ed25519
+  yang dapat diverifikasi offline; hak update terpisah dan riwayat perubahannya
+- Upgrade perpetual berbayar: invoice, verifikasi pembayaran, pembaruan hak update, riwayat
 - Langganan: perpanjangan, ganti paket, berhenti, riwayat
 - Invoice, item, pembayaran transfer manual, verifikasi, piutang, pendapatan, cetak
 - Tiket: percakapan, lampiran, internal note, status, PIC, rating
 - Permintaan fitur: pipeline, penawaran, estimasi, catatan pengembang
-- Rilis: unggah ZIP, checksum SHA-256, publikasi, distribusi, status deployment
-- Monitoring: daftar instalasi, heartbeat, metadata dengan persetujuan, rotasi secret
+- Rilis: unggah ZIP, checksum SHA-256, tanda tangan Ed25519, skema DB, dependensi,
+  paket target, publikasi, distribusi, status deployment, arsip lama
+- Kebijakan update per instalasi: `LATEST_ALLOWED`, `APPROVAL_REQUIRED`, `PINNED_VERSION`,
+  channel, versi pin, dan riwayat perubahan
+- Monitoring: daftar instalasi, heartbeat, metadata dengan persetujuan, rotasi secret,
+  kebijakan update, dan peristiwa update client
 - Promo dan referral
 - Laporan: periode, KPI, chart, CSV, print/PDF
 - Pengaturan, audit log, backup database
@@ -123,6 +130,13 @@ docs/             arsitektur, ERD, roadmap, dokumentasi API
 - Verifikasi pembayaran manual adalah satu-satunya jalur yang mengaktifkan/memperpanjang lisensi.
   Unggah bukti pembayaran saja tidak mengaktifkan lisensi.
 - Lisensi kedaluwarsa tidak menghapus data madrasah secara otomatis.
+- Kunci privat Ed25519 hanya di `storage/keys` (tidak di-commit). Public key ada di
+  `config/signing_public_keys.php` dan disalin ke SIMAD untuk verifikasi offline.
+- Upgrade perpetual berbayar membuat invoice terlebih dahulu; hak update berubah hanya
+  setelah pembayaran diverifikasi finance.
+- Update client memverifikasi hak update, kebijakan, kompatibilitas, SHA-256, dan tanda
+  tangan sebelum memasang. Backup file dan database dibuat; config, unggahan, dan data
+  pelanggan tidak ditimpa atau dihapus.
 
 ## API
 
@@ -138,6 +152,8 @@ POST /api/v1/installation/heartbeat
 GET  /api/v1/packages
 POST /api/v1/features/sync
 GET  /api/v1/package/config
+GET  /api/v1/license/token
+GET  /api/v1/update/policy
 GET  /api/v1/release/latest
 GET  /api/v1/release/download/{id}
 POST /api/v1/update/report
@@ -185,6 +201,33 @@ Cron harian disarankan:
    termasuk paket diblokir di server, termasuk akses langsung URL/API, dan menampilkan
    halaman pemberitahuan upgrade. Data tidak dihapus.
 
+## Integrasi update daring ke SIMAD
+
+1. Pastikan `config/signing_public_keys.php` sudah disalin ke SIMAD
+   (`php scripts/generate_signing_keys.php --simad D:/laragon/www/simad/config`).
+   Kunci privat tetap hanya di `storage/keys` Superadmin.
+2. Atur kebijakan update per instalasi di **Monitoring → detail instalasi**:
+   `LATEST_ALLOWED`, `APPROVAL_REQUIRED`, atau `PINNED_VERSION`; pilih channel dan
+   versi pin bila perlu. Setiap perubahan masuk riwayat.
+3. Buat rilis di **Rilis & Update**: unggah ZIP, isi versi minimum, skema DB, PHP
+   minimum, dependensi, kode paket target, lalu publikasikan. Rilis wajib memiliki
+   checksum SHA-256 dan tanda tangan Ed25519.
+4. Di SIMAD buka **Update Center** (`admin/update_center.php`), tekan
+   **Periksa Pembaruan**, lalu **Pasang Pembaruan**. Atau lewat CLI:
+
+```bash
+php /path/simad/scripts/update.php check
+php /path/simad/scripts/update.php apply
+php /path/simad/scripts/update.php rollback
+php /path/simad/scripts/update.php history
+```
+
+Update client membuat backup file dan database, masuk maintenance mode, menjalankan
+migrasi bertahap, menyalin hanya file aplikasi, lalu health check. `config`, `uploads`,
+sesi, dan data pelanggan tidak ditimpa. Jika migrasi, copy, atau health check gagal,
+file dan database dipulihkan dari backup. Riwayat tersimpan di `simad_update_history`
+dan dilaporkan ke Superadmin (`simad_update_clients`).
+
 ## Pemeriksaan
 
 Lint semua PHP:
@@ -216,7 +259,12 @@ Smoke test yang sudah dijalankan pada build ini:
   instalasi, jeda minimal, tampilan versi config, dan penolakan RBAC untuk role tanpa izin.
 - SIMAD gate: fitur diizinkan/ditolak, paket Internal, cache tamper, cache kedaluwarsa,
   pemetaan URL/API langsung, dan fail-closed saat cache hilang.
-- Seluruh 127 route memiliki controller/action yang valid.
+- Lisensi/update: 17 skenario model lisensi, token perpetual offline, hak update,
+  kebijakan `LATEST_ALLOWED`/`APPROVAL_REQUIRED`/`PINNED_VERSION`, kompatibilitas,
+  tanda tangan wajib, paket target, riwayat kebijakan, dan peristiwa client.
+- Tanda tangan update client: public key tersedia, checksum valid diterima, checksum,
+  tanda tangan, dan key id yang diubah ditolak.
+- Seluruh route memiliki controller/action yang valid.
 
 Perintah tes:
 
@@ -225,7 +273,10 @@ php tests/feature_registry_test.php
 php tests/feature_api_client.php http://127.0.0.1:8099   # server harus berjalan
 php tests/feature_ui_client.php http://127.0.0.1:8099    # server harus berjalan
 php tests/sync_settings_test.php http://127.0.0.1:8099   # server harus berjalan
+php tests/license_update_scenarios_test.php
+php tests/update_client_signature_test.php
 php /path/simad/features/tests/gate_test.php
+php /path/simad/features/tests/registry_test.php
 ```
 
 ## Dokumen

@@ -21,6 +21,7 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
             <button type="button" data-modal-open="modal-edit-release" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</button>
         <?php endif; ?>
         <?php if ($release['status'] === 'published'): ?><button type="button" data-modal-open="modal-deploy-release" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Tandai target</button><?php endif; ?>
+        <?php if (empty($release['signature'])): ?><form action="<?= e(url('/updates/' . $release['id'] . '/sign')) ?>" method="post" data-confirm="Tandatangani checksum paket dengan kunci Ed25519?" data-confirm-title="Tandatangani Rilis"><?= csrf_field() ?><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Tandatangani</button></form><?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
@@ -46,11 +47,16 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
                 <p class="truncate text-xs font-medium text-slate-700"><?= e($file['file_name']) ?></p>
                 <p class="mt-1 text-[10px] text-slate-400"><?= number_format((int) $file['file_size'] / 1048576, 2, ',', '.') ?> MB · <?= e($file['mime_type']) ?></p>
                 <p class="mt-2 break-all rounded-lg bg-slate-50 p-2 font-mono text-[10px] text-slate-500">SHA-256: <?= e($file['checksum_sha256']) ?></p>
+                <p class="mt-1 text-[10px] <?= !empty($file['signature']) ? 'text-emerald-600' : 'text-rose-600' ?>">Tanda tangan: <?= !empty($file['signature']) ? 'Ed25519 · ' . e($file['signing_key_id']) : 'belum ada' ?></p>
+                <?php if (!empty($file['signature'])): ?><p class="mt-1 break-all rounded-lg bg-emerald-50 p-2 font-mono text-[9px] text-emerald-700"><?= e($file['signature']) ?></p><?php endif; ?>
                 <a href="<?= e(url('/updates/files/' . $file['id'])) ?>" class="mt-2 inline-flex text-[11px] font-medium text-navy-700 hover:underline">Unduh paket</a>
             </div>
         <?php endforeach; endif; ?>
         <dl class="mt-4 space-y-2 border-t border-slate-100 pt-3 text-xs">
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Versi minimum</dt><dd class="text-slate-600"><?= e($release['min_version'] ? 'v' . $release['min_version'] : '—') ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Skema DB</dt><dd class="text-slate-600"><?= e($release['db_schema_version'] ?: '—') ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">PHP minimum</dt><dd class="text-slate-600"><?= e($release['min_php_version'] ?: '—') ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Paket target</dt><dd class="text-right text-slate-600"><?= !empty($targetCodes) ? e(implode(', ', $targetCodes)) : 'Semua paket' ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Dibuat</dt><dd class="text-slate-600"><?= e($release['creator_name'] ?: 'Sistem') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Tanggal</dt><dd class="text-slate-600"><?= e(datetime_id($release['created_at'])) ?></dd></div>
         </dl>

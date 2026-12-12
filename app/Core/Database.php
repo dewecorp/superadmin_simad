@@ -120,4 +120,9 @@ final class Database
             return false;
         }
     }
+
+    public static function inTransaction(): bool
+    {
+        return self::$pdo instanceof PDO && self::$pdo->inTransaction();
+    }
 }
