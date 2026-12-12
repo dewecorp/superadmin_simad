@@ -43,25 +43,29 @@ $router = new Router();
 require SBM_ROOT . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR . 'web.php';
 require SBM_ROOT . DIRECTORY_SEPARATOR . 'routes' . DIRECTORY_SEPARATOR . 'api.php';
 
-// Redirect to first-run setup while no administrator exists.
-try {
-    $adminCount = (int) Database::value('SELECT COUNT(*) FROM admins');
-    if ($adminCount === 0 && !in_array($request->path(), ['/setup', '/api/v1/health'], true)) {
-        redirect('/setup');
+// Web installer: no database or .env editing required. Until the application
+// is marked installed, every page is redirected to /install.
+$installerLock = \App\Services\InstallerService::lockPath();
+$needsInstall = !is_file($installerLock);
+if ($needsInstall && is_file(SBM_ROOT . DIRECTORY_SEPARATOR . '.env')) {
+    try {
+        \App\Services\InstallerService::ensureDirectories();
+        if ((int) Database::value('SELECT COUNT(*) FROM admins') > 0) {
+            @file_put_contents($installerLock, json_encode([
+                'installed_at' => date(DATE_ATOM),
+                'detected' => true,
+            ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            $needsInstall = false;
+        }
+    } catch (Throwable) {
+        // Database is not ready yet. The installer will create the schema.
     }
-} catch (Throwable) {
-    http_response_code(503);
-    echo '<!doctype html><meta charset="utf-8"><title>Instalasi belum siap</title>'
-        . '<div style="font-family:system-ui;max-width:640px;margin:80px auto;padding:24px;border:1px solid #e2e8f0;border-radius:12px">'
-        . '<h1 style="margin-top:0">Database belum siap</h1>'
-        . '<p>Jalankan migrasi database terlebih dahulu:</p>'
-        . '<pre style="background:#0f172a;color:#e2e8f0;padding:16px;border-radius:8px">php scripts/migrate.php</pre>'
-        . '<p>Lalu buka halaman ini kembali untuk membuat akun pemilik.</p></div>';
-    exit;
 }
-
-// Setup is only reachable before any admin exists.
-if ($request->path() === '/setup' && (int) Database::value('SELECT COUNT(*) FROM admins') > 0) {
+if ($needsInstall) {
+    if (!in_array($request->path(), ['/install', '/api/v1/health'], true)) {
+        redirect('/install');
+    }
+} elseif ($request->path() === '/install') {
     redirect('/login');
 }
 

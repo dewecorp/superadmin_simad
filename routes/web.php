@@ -8,6 +8,7 @@ use App\Controllers\DashboardController;
 use App\Controllers\FeatureRequestController;
 use App\Controllers\FeatureRegistryController;
 use App\Controllers\FinanceController;
+use App\Controllers\InstallController;
 use App\Controllers\FoundationController;
 use App\Controllers\InstitutionController;
 use App\Controllers\LicenseController;
@@ -22,6 +23,10 @@ use App\Controllers\SubscriptionController;
 use App\Controllers\SystemUpdateController;
 use App\Controllers\TicketController;
 use App\Controllers\UpdateController;
+
+// Web installer (no database required)
+$router->get('/install', [InstallController::class, 'show']);
+$router->post('/install', [InstallController::class, 'store']);
 
 // Authentication / first-run setup
 $router->get('/login', [AuthController::class, 'showLogin'], ['guest']);

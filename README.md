@@ -12,66 +12,32 @@ rilis/update, monitoring, promo/referral, laporan, pengaturan, administrator, da
 
 ## Kebutuhan
 
-- PHP 8.1+ (diuji PHP 8.4.27) dengan ekstensi `pdo_mysql`, `openssl`, `fileinfo`, `zip`, `mbstring`, `gd`
+- PHP 8.1+ (diuji PHP 8.4.27) dengan ekstensi `pdo_mysql`, `openssl`, `fileinfo`, `zip`, `curl`, `sodium`, `mbstring`, `gd`
 - MySQL 8.0+ / MariaDB 10.6+
 - Apache `mod_rewrite` atau web server dengan rewrite ke `public/index.php`
 - HTTPS untuk produksi
 
-## Instalasi
+## Instalasi (tanpa terminal)
 
-1. Salin `.env.example` menjadi `.env` dan sesuaikan:
+1. Upload dan ekstrak aplikasi ke folder hosting (misalnya `public_html/superadmin`).
+2. Di cPanel buka **MySQL® Databases**, buat database dan user, lalu tambahkan user ke database dengan **ALL PRIVILEGES**.
+3. Buka URL aplikasi di browser, misalnya `https://superadmin.example.com`.
+4. Isi formulir instalasi: data database dan akun pemilik. Klik **Pasang sekarang**.
+5. Selesai. Aplikasi otomatis membuat `.env`, tabel, data awal, akun super admin, dan kunci lisensi. Masuk dengan akun tersebut.
 
-```env
-APP_URL=http://localhost/superadmin_simad
-APP_KEY=<32-byte-random-hex>
-DB_DATABASE=simad_business
-DB_USERNAME=root
-DB_PASSWORD=
-```
+Tidak perlu membuat `.env`, menjalankan migrasi, atau mengedit file konfigurasi manual.
 
-Buat kunci aplikasi:
+Persyaratan folder: `storage/`, `config/signing_public_keys.php`, `public/uploads/`, dan `public/cache/` dapat ditulis web server. Halaman instalasi memeriksa ini otomatis.
 
-```bash
-php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"
-```
-
-2. Buat database:
-
-```sql
-CREATE DATABASE simad_business CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-```
-
-3. Jalankan migrasi dan seed:
+Alternatif CLI (opsional):
 
 ```bash
 php scripts/migrate.php
 php scripts/seed.php
-```
-
-4. Pastikan folder berikut dapat ditulis web server:
-
-```
-storage/logs
-storage/private
-storage/private/backups
-storage/private/releases
-storage/private/payments
-storage/private/tickets
-```
-
-5. Buka aplikasi:
-
-```
-http://localhost/superadmin_simad/setup
-```
-
-Halaman `/setup` hanya tersedia sebelum ada administrator. Alternatif CLI:
-
-```bash
 php scripts/create_admin.php "Nama Owner" owner@example.com owner "KataSandiKuat123!"
 ```
 
-6. Setelah masuk, lengkapi **Pengaturan** (identitas bisnis, rekening, invoice, lisensi,
+Setelah masuk, lengkapi **Pengaturan** (identitas bisnis, rekening, invoice, lisensi,
 notifikasi), lalu buat produk/paket, harga, dan pelanggan.
 
 > Paket hasil seed berstatus `draft` dengan harga `0` dan wajib dikonfigurasi.

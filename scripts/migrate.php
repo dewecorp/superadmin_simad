@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 require dirname(__DIR__) . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'bootstrap.php';
 
-use App\Core\Database;
+use App\Services\MigrationService;
 
 if (PHP_SAPI !== 'cli') {
     http_response_code(403);
@@ -11,54 +11,37 @@ if (PHP_SAPI !== 'cli') {
 }
 
 $db = config('db');
+$dsn = sprintf('mysql:host=%s;port=%d;charset=%s', $db['host'], $db['port'], $db['charset']);
+$options = [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION];
+
 try {
-    $root = new PDO(
-        sprintf('mysql:host=%s;port=%d;charset=%s', $db['host'], $db['port'], $db['charset']),
-        $db['username'],
-        $db['password'],
-        [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-    );
-    $root->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '', $db['database']) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+    // Cara normal (termasuk cPanel): database sudah dibuat lewat MySQL Databases.
+    $pdo = new PDO($dsn . ';dbname=' . $db['database'], $db['username'], $db['password'], $options);
     echo "Database siap: {$db['database']}\n";
-} catch (Throwable $e) {
-    fwrite(STDERR, "Gagal membuat database: " . $e->getMessage() . "\n");
-    exit(1);
-}
-
-$pdo = Database::pdo();
-$pdo->exec('CREATE TABLE IF NOT EXISTS migrations (id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY, migration VARCHAR(191) NOT NULL UNIQUE, applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4');
-
-$applied = array_column($pdo->query('SELECT migration FROM migrations')->fetchAll(PDO::FETCH_ASSOC), 'migration');
-$files = glob(SBM_ROOT . '/database/migrations/*.sql') ?: [];
-sort($files);
-
-foreach ($files as $file) {
-    $name = basename($file);
-    if (in_array($name, $applied, true)) {
-        echo "Lewati (sudah diterapkan): {$name}\n";
-        continue;
-    }
-    $sql = (string) file_get_contents($file);
-    // Remove whole-line SQL comments so a comment block before the first
-    // statement is not mistaken for that statement.
-    $sql = preg_replace('/^\s*--.*$/m', '', $sql) ?? $sql;
-    $statements = preg_split('/;\s*(?:\r?\n|$)/', $sql) ?: [];
+} catch (Throwable $connectError) {
+    // Fallback untuk instalasi lokal: user punya izin membuat database.
     try {
-        // MySQL DDL causes implicit commits, so migrations are not wrapped in a transaction.
-        foreach ($statements as $statement) {
-            $statement = trim($statement);
-            if ($statement === '' || str_starts_with($statement, '--')) {
-                continue;
-            }
-            $pdo->exec($statement);
-        }
-        $stmt = $pdo->prepare('INSERT INTO migrations (migration) VALUES (?)');
-        $stmt->execute([$name]);
-        echo "Diterapkan: {$name}\n";
+        $root = new PDO($dsn, $db['username'], $db['password'], $options);
+        $root->exec('CREATE DATABASE IF NOT EXISTS `' . str_replace('`', '', $db['database']) . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+        $pdo = new PDO($dsn . ';dbname=' . $db['database'], $db['username'], $db['password'], $options);
+        echo "Database dibuat: {$db['database']}\n";
     } catch (Throwable $e) {
-        fwrite(STDERR, "Gagal menerapkan {$name}: " . $e->getMessage() . "\n");
+        fwrite(STDERR, "Database belum dapat diakses: {$db['database']}\n");
+        fwrite(STDERR, "Di cPanel, buat database dan user lewat MySQL Databases, tambahkan user ke database, lalu cocokkan DB_HOST/DB_DATABASE/DB_USERNAME/DB_PASSWORD di .env.\n");
+        fwrite(STDERR, "Detail: " . $e->getMessage() . "\n");
         exit(1);
     }
+}
+
+try {
+    foreach (MigrationService::run($pdo) as $result) {
+        echo $result['status'] === 'skipped'
+            ? "Lewati (sudah diterapkan): {$result['name']}\n"
+            : "Diterapkan: {$result['name']}\n";
+    }
+} catch (Throwable $e) {
+    fwrite(STDERR, $e->getMessage() . "\n");
+    exit(1);
 }
 
 echo "Migrasi selesai.\n";
