@@ -14,7 +14,7 @@ try {
     $appVersion = null;
 }
 $pageTitle = $title ?? 'Dashboard';
-$businessLogo = BrandingLogo::url();
+$businessLogo = BrandingLogo::displayUrl();
 $notifications = [];
 $unreadCount = 0;
 if ($admin) {

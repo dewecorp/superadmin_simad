@@ -26,6 +26,11 @@ final class BrandingLogo
         return url('/branding-logo?v=' . (string) filemtime($file) . '-' . (string) filesize($file));
     }
 
+    public static function displayUrl(): string
+    {
+        return self::url() ?? asset('images/logo-512.png');
+    }
+
     public static function replace(?array $file, ?int $adminId): void
     {
         if (!$file || !isset($file['error']) || is_array($file['error'])) {

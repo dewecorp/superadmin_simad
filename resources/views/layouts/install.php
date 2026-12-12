@@ -3,7 +3,7 @@ use App\Core\BrandingLogo;
 use App\Core\Flash;
 $flashes = Flash::pull();
 $appName = (string) config('app.name', 'SIMAD Business Management');
-$businessLogo = BrandingLogo::url();
+$businessLogo = BrandingLogo::displayUrl();
 ?>
 <!DOCTYPE html>
 <html lang="id" class="h-full bg-slate-50">

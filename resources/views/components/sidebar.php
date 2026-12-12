@@ -12,7 +12,7 @@ $isActive = static function (array $prefixes): bool {
 };
 $active = static fn (array $prefixes): string => $isActive($prefixes) ? 'bg-white/15 text-white shadow-sm ring-1 ring-inset ring-white/10 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-emerald-300' : 'text-slate-300 hover:bg-white/[0.08] hover:text-white';
 $icon = static fn (string $name): string => '<i data-lucide="' . e($name) . '" class="h-[18px] w-[18px] shrink-0"></i>';
-$businessLogo = BrandingLogo::url();
+$businessLogo = BrandingLogo::displayUrl();
 $appName = (string) Settings::get('business_name', config('app.name'));
 $groups = [
     [

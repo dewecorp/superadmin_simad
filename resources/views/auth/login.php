@@ -4,7 +4,7 @@
         <div class="absolute -bottom-32 -left-20 h-96 w-96 rounded-full bg-navy-600/30 blur-3xl"></div>
         <div class="relative">
             <div class="flex items-center gap-3">
-                <div class="grid h-11 w-11 place-items-center rounded-2xl bg-accent-500 text-sm font-bold text-navy-950">SB</div>
+                <div class="h-11 w-11 overflow-hidden rounded-2xl bg-white p-1 ring-1 ring-white/20"><img src="<?= e(App\Core\BrandingLogo::displayUrl()) ?>" alt="Logo SIMAD" class="h-full w-full object-contain"></div>
                 <div>
                     <p class="text-sm font-semibold text-white">SIMAD Business Management</p>
                     <p class="text-xs text-slate-400">Super Admin Console</p>
@@ -26,7 +26,7 @@
     <div class="flex items-center justify-center px-5 py-12 sm:px-10">
         <div class="w-full max-w-sm">
             <div class="mb-8 flex items-center gap-3 lg:hidden">
-                <div class="grid h-10 w-10 place-items-center rounded-xl bg-navy-900 text-sm font-bold text-white">SB</div>
+                <div class="h-10 w-10 overflow-hidden rounded-xl bg-white p-0.5 ring-1 ring-slate-200"><img src="<?= e(App\Core\BrandingLogo::displayUrl()) ?>" alt="Logo SIMAD" class="h-full w-full object-contain"></div>
                 <div>
                     <p class="text-sm font-semibold text-slate-900">SIMAD Business</p>
                     <p class="text-xs text-slate-500">Super Admin</p>

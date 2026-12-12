@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-label="SIMAD Business">
+  <defs>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163c5f"/>
+      <stop offset="0.55" stop-color="#102a43"/>
+      <stop offset="1" stop-color="#081a2c"/>
+    </linearGradient>
+    <linearGradient id="emerald" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6ee7b7"/>
+      <stop offset="0.5" stop-color="#10b981"/>
+      <stop offset="1" stop-color="#047857"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sheen" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="0.45" stop-color="#ffffff" stop-opacity="0.02"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="24" y="24" width="976" height="976" rx="232" fill="url(#badge)"/>
+  <circle cx="700" cy="300" r="330" fill="url(#glow)"/>
+  <rect x="24" y="24" width="976" height="976" rx="232" fill="url(#sheen)"/>
+  <rect x="40" y="40" width="944" height="944" rx="218" fill="none" stroke="#ffffff" stroke-opacity="0.10" stroke-width="6"/>
+
+  <g fill="none" stroke="url(#emerald)" stroke-width="112" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 672 318
+             C 640 258 578 226 508 226
+             C 424 226 362 278 362 350
+             C 362 424 430 452 516 478
+             C 606 505 668 540 668 620
+             C 668 702 598 750 508 750
+             C 430 750 368 714 342 652"/>
+  </g>
+
+  <circle cx="806" cy="268" r="30" fill="#a7f3d0"/>
+</svg>

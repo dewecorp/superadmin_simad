@@ -1,7 +1,7 @@
 <div class="flex min-h-full items-center justify-center px-5 py-12">
     <div class="w-full max-w-lg">
         <div class="mb-8 flex items-center gap-3">
-            <div class="grid h-11 w-11 place-items-center rounded-2xl bg-navy-900 text-sm font-bold text-white">SB</div>
+            <div class="h-11 w-11 overflow-hidden rounded-2xl bg-white p-1 ring-1 ring-slate-200"><img src="<?= e(App\Core\BrandingLogo::displayUrl()) ?>" alt="Logo SIMAD" class="h-full w-full object-contain"></div>
             <div>
                 <p class="text-sm font-semibold text-slate-900">SIMAD Business Management</p>
                 <p class="text-xs text-slate-500">Setup administrator pertama</p>

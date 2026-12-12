@@ -41,6 +41,7 @@ auth.json
 /storage/cache/*
 /public/uploads/*
 !/public/uploads/.gitkeep
+!/public/uploads/.htaccess
 /public/cache/*
 /vendor/
 node_modules/
