@@ -19,6 +19,7 @@ use App\Controllers\PromoController;
 use App\Controllers\ReportController;
 use App\Controllers\SettingController;
 use App\Controllers\SubscriptionController;
+use App\Controllers\SystemUpdateController;
 use App\Controllers\TicketController;
 use App\Controllers\UpdateController;
 
@@ -156,6 +157,8 @@ $router->get('/reports/print', [ReportController::class, 'printView'], ['auth', 
 // Settings, admins, audit, backup
 $router->get('/settings', [SettingController::class, 'index'], ['auth', 'permission:settings.view']);
 $router->post('/settings', [SettingController::class, 'update'], ['auth', 'permission:settings.manage']);
+$router->get('/system/update/status', [SystemUpdateController::class, 'status'], ['auth', 'permission:settings.manage']);
+$router->post('/system/update', [SystemUpdateController::class, 'apply'], ['auth', 'permission:settings.manage']);
 $router->get('/settings/sync', [SettingController::class, 'sync'], ['auth', 'permission:settings.view']);
 $router->post('/settings/sync', [SettingController::class, 'updateSync'], ['auth', 'permission:settings.manage']);
 $router->post('/settings/sync/request', [SettingController::class, 'requestSync'], ['auth', 'permission:catalog.sync']);

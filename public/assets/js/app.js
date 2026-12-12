@@ -23,6 +23,7 @@
         initTabs();
         initMoneyInputs();
         watchMoneyInputs();
+        initSystemUpdate();
     });
 
     function initTabs() {
@@ -269,6 +270,105 @@
                     confirmButtonText: 'Mengerti',
                 });
             }, index * 250);
+        });
+    }
+
+    function initSystemUpdate() {
+        const button = $('[data-system-update]');
+        if (!button) return;
+        const endpoint = button.dataset.systemUpdateUrl;
+        const versionLabel = $('[data-system-version]');
+        if (!endpoint) return;
+
+        button.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            $$('[data-dropdown-menu]').forEach((menu) => menu.classList.add('hidden'));
+
+            const confirmation = await Swal.fire({
+                title: 'Perbarui Sistem?',
+                text: 'Sistem akan memeriksa dan memasang pembaruan resmi terbaru. Proses dapat berlangsung beberapa saat dan halaman akan dimuat ulang. Lanjutkan?',
+                icon: 'question',
+                showCancelButton: true,
+                confirmButtonText: 'Ya, perbarui',
+                cancelButtonText: 'Batal',
+                confirmButtonColor: '#0b2b4e',
+                cancelButtonColor: '#64748b',
+                reverseButtons: true,
+            });
+            if (!confirmation.isConfirmed) return;
+
+            button.disabled = true;
+            const startedAt = Date.now();
+            Swal.fire({
+                title: 'Memproses Pembaruan',
+                html: '<p style="margin:0;color:#64748b;font-size:13px">Sistem sedang memeriksa dan memasang pembaruan. Jangan tutup halaman ini.</p>',
+                allowOutsideClick: false,
+                allowEscapeKey: false,
+                allowEnterKey: false,
+                showConfirmButton: false,
+                didOpen: () => Swal.showLoading(),
+            });
+
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                const body = new URLSearchParams();
+                body.set('_token', token);
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: body.toString(),
+                });
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (error) {
+                    data = null;
+                }
+                const elapsed = Date.now() - startedAt;
+                if (elapsed < 1200) {
+                    await new Promise((resolve) => setTimeout(resolve, 1200 - elapsed));
+                }
+                if (!response.ok || !data || data.ok !== true) {
+                    throw new Error((data && data.message) ? data.message : 'Pembaruan gagal dipasang. Silakan coba lagi.');
+                }
+                if (versionLabel && data.version) {
+                    versionLabel.textContent = data.version;
+                }
+                if (data.updated === true) {
+                    await Swal.fire({
+                        icon: 'success',
+                        title: data.title || 'Pembaruan Berhasil',
+                        text: data.message || 'Sistem berhasil diperbarui.',
+                        confirmButtonColor: '#0b2b4e',
+                        confirmButtonText: 'Muat ulang',
+                        allowOutsideClick: false,
+                    });
+                    window.location.reload();
+                    return;
+                }
+                await Swal.fire({
+                    icon: 'info',
+                    title: data.title || 'Sudah Versi Terbaru',
+                    text: data.message || 'Tidak ada pembaruan baru.',
+                    confirmButtonColor: '#0b2b4e',
+                    confirmButtonText: 'Mengerti',
+                });
+            } catch (error) {
+                await Swal.fire({
+                    icon: 'error',
+                    title: 'Pembaruan Gagal',
+                    text: error && error.message ? error.message : 'Pembaruan gagal dipasang. Silakan coba lagi.',
+                    confirmButtonColor: '#0b2b4e',
+                    confirmButtonText: 'Mengerti',
+                });
+            } finally {
+                button.disabled = false;
+            }
         });
     }
 

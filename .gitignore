@@ -23,6 +23,10 @@ auth.json
 *.bat
 *.cmd
 
+# Schema migrations are part of the deployable application and must travel
+# with system updates. Keep them while still ignoring dumps above.
+!/database/migrations/*.sql
+
 # Runtime and generated files
 /storage/logs/*
 !/storage/logs/.gitkeep

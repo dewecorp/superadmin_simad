@@ -1,4 +1,16 @@
-<?php use App\Core\Auth; ?>
+<?php
+use App\Core\Auth;
+use App\Services\SystemUpdateService;
+
+$systemVersion = null;
+if (Auth::isSuperAdmin()) {
+    try {
+        $systemVersion = SystemUpdateService::currentLabel();
+    } catch (Throwable) {
+        $systemVersion = null;
+    }
+}
+?>
 <header class="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur">
     <div class="flex h-16 items-center gap-3 px-4 sm:px-6 lg:px-8">
         <button type="button" class="rounded-xl p-2 text-slate-500 hover:bg-slate-100 lg:hidden" data-sidebar-open aria-label="Buka menu">
@@ -61,6 +73,13 @@
                     <a href="<?= e(url('/settings')) ?>" class="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50">
                         <i data-lucide="settings" class="h-4 w-4"></i> Pengaturan
                     </a>
+                    <?php if ($systemVersion !== null): ?>
+                    <button type="button" data-system-update data-system-update-url="<?= e(url('/system/update')) ?>" class="flex w-full items-center gap-2 px-4 py-2.5 text-left text-xs text-slate-600 hover:bg-slate-50">
+                        <i data-lucide="refresh-cw" class="h-4 w-4"></i>
+                        <span>Perbarui Sistem</span>
+                        <span class="ml-auto rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500" data-system-version><?= e($systemVersion) ?></span>
+                    </button>
+                    <?php endif; ?>
                     <?php if (Auth::can('admins.view')): ?>
                     <a href="<?= e(url('/admins')) ?>" class="flex items-center gap-2 px-4 py-2.5 text-xs text-slate-600 hover:bg-slate-50">
                         <i data-lucide="users" class="h-4 w-4"></i> Administrator
