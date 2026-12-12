@@ -1,9 +1,7 @@
-<?php use App\Core\Auth; $canManage = Auth::can('tickets.manage'); ?>
 <?= component('page-header', [
     'title' => 'Tiket Bantuan',
-    'subtitle' => 'Keluhan, permintaan bantuan teknis, dan komunikasi pelanggan.',
-    'actions' => ($canManage ? '<button type="button" data-modal-open="modal-create-ticket" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="plus" class="mr-1.5 inline h-4 w-4"></i>Tiket baru</button>' : '')
-        . '<a href="' . e(url('/features')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Permintaan fitur</a>',
+    'subtitle' => 'Tiket dikirim pelanggan dari SIMAD. Tim support menangani dan membalas dari halaman ini.',
+    'actions' => '<a href="' . e(url('/features')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Permintaan fitur</a>',
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -50,22 +48,3 @@
     <?= App\Core\Pagination::links($meta) ?>
     <?php endif; ?>
 </div>
-
-<?php if ($canManage): ?>
-<?= component('modal', [
-    'id' => 'modal-create-ticket',
-    'title' => 'Buat Tiket Bantuan',
-    'description' => 'Catat keluhan atau permintaan bantuan pelanggan.',
-    'size' => 'max-w-2xl',
-    'content' => '<form id="ticket-form" action="' . e(url('/support/tickets')) . '" method="post" enctype="multipart/form-data" class="space-y-4">' . csrf_field()
-        . '<div><label for="ticket-customer" class="mb-1.5 block text-xs font-medium text-slate-700">Pelanggan <span class="text-rose-500">*</span></label><select id="ticket-customer" name="customer_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="">Pilih pelanggan</option>'
-        . implode('', array_map(static fn ($customer) => '<option value="' . (int) $customer['id'] . '">' . e($customer['name']) . ' — ' . e($customer['customer_number']) . '</option>', $customers)) . '</select></div>'
-        . '<div class="grid gap-4 sm:grid-cols-3"><div><label for="ticket-category" class="mb-1.5 block text-xs font-medium text-slate-700">Kategori</label><select id="ticket-category" name="category" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="technical">Teknis</option><option value="billing">Billing</option><option value="training">Pelatihan</option><option value="feature">Fitur</option><option value="other">Lainnya</option></select></div>'
-        . '<div><label for="ticket-priority" class="mb-1.5 block text-xs font-medium text-slate-700">Prioritas</label><select id="ticket-priority" name="priority" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="low">Rendah</option><option value="normal" selected>Normal</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option></select></div>'
-        . '<div><label for="ticket-reported" class="mb-1.5 block text-xs font-medium text-slate-700">Pelapor</label><input id="ticket-reported" name="reported_by" maxlength="150" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div></div>'
-        . '<div><label for="ticket-subject" class="mb-1.5 block text-xs font-medium text-slate-700">Subjek <span class="text-rose-500">*</span></label><input id="ticket-subject" name="subject" required maxlength="191" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="ticket-description" class="mb-1.5 block text-xs font-medium text-slate-700">Deskripsi <span class="text-rose-500">*</span></label><textarea id="ticket-description" name="description" rows="4" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div>'
-        . '<div><label for="ticket-attachment" class="mb-1.5 block text-xs font-medium text-slate-700">Lampiran</label><input id="ticket-attachment" name="attachment" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,text/plain,application/zip" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"><span class="mt-1 block text-[10px] text-slate-400" data-file-name>Belum ada file</span></div></form>',
-    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="ticket-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan tiket</button>',
-]) ?>
-<?php endif; ?>

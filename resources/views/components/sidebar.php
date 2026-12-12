@@ -2,12 +2,13 @@
 use App\Core\Auth;
 
 $can = static fn (string $permission): bool => Auth::can($permission);
-$active = static function (array $prefixes): string {
+$isActive = static function (array $prefixes): bool {
     foreach ($prefixes as $prefix) {
-        if (App\Core\Url::pathIs($prefix)) return 'bg-white/10 text-white';
+        if (App\Core\Url::pathIs($prefix)) return true;
     }
-    return 'text-slate-300 hover:bg-white/5 hover:text-white';
+    return false;
 };
+$active = static fn (array $prefixes): string => $isActive($prefixes) ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white';
 $icon = static fn (string $name): string => '<i data-lucide="' . e($name) . '" class="h-[18px] w-[18px] shrink-0"></i>';
 $groups = [
     [
@@ -85,7 +86,7 @@ $groups = [
             <?php endif; ?>
             <div class="space-y-1">
                 <?php foreach ($visible as $item): ?>
-                    <a href="<?= e(url($item['url'])) ?>" class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium <?= $active($item['prefixes']) ?>" title="<?= e($item['label']) ?>">
+                    <a href="<?= e(url($item['url'])) ?>" class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium <?= $active($item['prefixes']) ?>" title="<?= e($item['label']) ?>"<?= $isActive($item['prefixes']) ? ' data-sidebar-active' : '' ?>>
                         <?= $icon($item['icon']) ?>
                         <span class="sidebar-label truncate"><?= e($item['label']) ?></span>
                     </a>

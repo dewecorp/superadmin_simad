@@ -18,7 +18,11 @@
         initFlash();
         initAutoModal();
         initFileNames();
+        initFeatureSelectAll();
+        initJakartaClock();
         initTabs();
+        initMoneyInputs();
+        watchMoneyInputs();
     });
 
     function initTabs() {
@@ -79,6 +83,28 @@
             localStorage.setItem('sbm.sidebar.collapsed', next ? '1' : '0');
             applyCollapsed(next);
         });
+
+        // Keep the active menu visible. Without this the fixed sidebar resets
+        // its scroll position to the top on every full page navigation.
+        const nav = $('.sidebar-scroll', sidebar);
+        if (!nav) return;
+        const scrollKey = 'sbm.sidebar.scroll';
+        const savedScroll = Number(sessionStorage.getItem(scrollKey) || 0);
+        const activeItem = $('[data-sidebar-active]', nav);
+        requestAnimationFrame(() => {
+            if (activeItem) {
+                const navRect = nav.getBoundingClientRect();
+                const itemRect = activeItem.getBoundingClientRect();
+                if (itemRect.top < navRect.top || itemRect.bottom > navRect.bottom) {
+                    nav.scrollTop += itemRect.top - navRect.top - (nav.clientHeight / 2 - itemRect.height / 2);
+                }
+            } else if (savedScroll > 0) {
+                nav.scrollTop = savedScroll;
+            }
+        });
+        nav.addEventListener('scroll', () => {
+            sessionStorage.setItem(scrollKey, String(nav.scrollTop));
+        }, { passive: true });
     }
 
     function initDropdowns() {
@@ -246,6 +272,56 @@
         });
     }
 
+    function initJakartaClock() {
+        const targets = $$('[data-jakarta-clock]');
+        if (!targets.length || typeof Intl === 'undefined') return;
+        let dateFormat;
+        let timeFormat;
+        try {
+            dateFormat = new Intl.DateTimeFormat('id-ID', {
+                timeZone: 'Asia/Jakarta', weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
+            });
+            timeFormat = new Intl.DateTimeFormat('id-ID', {
+                timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+            });
+        } catch (error) {
+            return;
+        }
+        const tick = () => {
+            const now = new Date();
+            const date = dateFormat.format(now);
+            const time = timeFormat.format(now).replace(/\./g, ':');
+            targets.forEach((target) => {
+                target.textContent = date + ' · ' + time + ' WIB';
+                target.setAttribute('datetime', now.toISOString());
+            });
+        };
+        tick();
+        setInterval(tick, 1000);
+    }
+
+    function initFeatureSelectAll() {
+        $$('[data-feature-select-all]').forEach((master) => {
+            const form = master.closest('form');
+            if (!form) return;
+            const boxes = () => $$('input[name="feature_codes[]"]', form);
+            const counter = $('[data-feature-selected-count]', form);
+            const sync = () => {
+                const items = boxes();
+                const checked = items.filter((item) => item.checked).length;
+                master.checked = items.length > 0 && checked === items.length;
+                master.indeterminate = checked > 0 && checked < items.length;
+                if (counter) counter.textContent = String(checked);
+            };
+            master.addEventListener('change', () => {
+                boxes().forEach((item) => { item.checked = master.checked; });
+                sync();
+            });
+            boxes().forEach((item) => item.addEventListener('change', sync));
+            sync();
+        });
+    }
+
     function initFileNames() {
         $$('input[type=file]').forEach((input) => {
             input.addEventListener('change', () => {
@@ -255,34 +331,40 @@
         });
     }
 
+    // Live input: dots are always Indonesian thousand separators, so keep digits only.
     function moneyDigits(value) {
-        let raw = String(value ?? '').trim();
+        return String(value ?? '').replace(/[^\d]/g, '');
+    }
+
+    // Initial value from the server may be a MySQL DECIMAL(15,2) string such as
+    // "1500000.00". Only at that point is a single dot followed by two decimals
+    // treated as a decimal separator; after that every dot is a thousand separator.
+    function storedMoneyDigits(value) {
+        const raw = String(value ?? '').trim();
         if (raw === '') return '';
-        // Normalize DB decimal values like 1500000.00 (DECIMAL(15,2) from MySQL).
-        // Do NOT treat Indonesian thousand grouping like "500.000" as decimal.
         if (/^\d+\.\d{2}$/.test(raw)) {
             return raw.slice(0, -3);
         }
-        if (/^\d+\.0+$/.test(raw)) {
-            return raw.replace(/\.0+$/, '');
-        }
-        // Indonesian formatted number (dots as thousand separators) or plain digits.
-        return raw.replace(/[^\d]/g, '');
+        return moneyDigits(raw);
     }
 
-    function formatMoneyInput(input) {
-        const raw = moneyDigits(input.value);
+    function formatMoneyInput(input, fromStorage = false) {
+        const raw = fromStorage ? storedMoneyDigits(input.value) : moneyDigits(input.value);
         input.value = raw === '' ? '' : new Intl.NumberFormat('id-ID').format(Number(raw));
         input.dataset.rawValue = raw;
     }
 
     function initMoneyInputs(root) {
-        $$('[data-money]', root || document).forEach((input) => {
+        const container = root && root.nodeType === 1 ? root : document;
+        const inputs = container.matches?.('[data-money]')
+            ? [container, ...$$('[data-money]', container)]
+            : $$('[data-money]', container);
+        inputs.forEach((input) => {
             if (input.dataset.moneyBound === '1') return;
             input.dataset.moneyBound = '1';
             input.addEventListener('input', () => formatMoneyInput(input));
             input.addEventListener('blur', () => formatMoneyInput(input));
-            formatMoneyInput(input);
+            formatMoneyInput(input, true);
             const form = input.closest('form');
             if (form && form.dataset.moneySubmitBound !== '1') {
                 form.dataset.moneySubmitBound = '1';
@@ -293,6 +375,20 @@
                 });
             }
         });
+    }
+
+    // Inline page scripts can inject rows/forms with data-money fields after
+    // load (for example "Tambah item" on an invoice). Bind those automatically.
+    function watchMoneyInputs() {
+        if (typeof MutationObserver === 'undefined') return;
+        const observer = new MutationObserver((mutations) => {
+            mutations.forEach((mutation) => {
+                mutation.addedNodes.forEach((node) => {
+                    if (node.nodeType === 1) initMoneyInputs(node);
+                });
+            });
+        });
+        observer.observe(document.body, { childList: true, subtree: true });
     }
 
     window.SBM = {

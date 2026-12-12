@@ -1,9 +1,7 @@
-<?php use App\Core\Auth; $canManage = Auth::can('features.manage'); ?>
 <?= component('page-header', [
     'title' => 'Permintaan Fitur',
-    'subtitle' => 'Usulan pengembangan dari pelanggan, termasuk estimasi dan penawaran biaya kustom.',
-    'actions' => ($canManage ? '<button type="button" data-modal-open="modal-create-feature" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="plus" class="mr-1.5 inline h-4 w-4"></i>Permintaan baru</button>' : '')
-        . '<a href="' . e(url('/support/tickets')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tiket</a>',
+    'subtitle' => 'Permintaan dikirim pelanggan dari SIMAD. Tim produk mengevaluasi dan menindaklanjuti dari halaman ini.',
+    'actions' => '<a href="' . e(url('/support/tickets')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Tiket</a>',
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -50,22 +48,3 @@
     <?= App\Core\Pagination::links($meta) ?>
     <?php endif; ?>
 </div>
-
-<?php if ($canManage): ?>
-<?= component('modal', [
-    'id' => 'modal-create-feature',
-    'title' => 'Permintaan Fitur Baru',
-    'description' => 'Catat usulan pelanggan beserta konteks dan urgensi.',
-    'size' => 'max-w-2xl',
-    'content' => '<form id="feature-form" action="' . e(url('/features')) . '" method="post" class="space-y-4">' . csrf_field()
-        . '<div><label for="feature-customer" class="mb-1.5 block text-xs font-medium text-slate-700">Pelanggan <span class="text-rose-500">*</span></label><select id="feature-customer" name="customer_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="">Pilih pelanggan</option>'
-        . implode('', array_map(static fn ($customer) => '<option value="' . (int) $customer['id'] . '">' . e($customer['name']) . ' — ' . e($customer['customer_number']) . '</option>', $customers)) . '</select></div>'
-        . '<div class="grid gap-4 sm:grid-cols-3"><div class="sm:col-span-2"><label for="feature-title" class="mb-1.5 block text-xs font-medium text-slate-700">Judul <span class="text-rose-500">*</span></label><input id="feature-title" name="title" required maxlength="191" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="feature-urgency" class="mb-1.5 block text-xs font-medium text-slate-700">Urgensi</label><select id="feature-urgency" name="urgency" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="low">Rendah</option><option value="normal" selected>Normal</option><option value="high">Tinggi</option><option value="urgent">Mendesak</option></select></div></div>'
-        . '<div class="grid gap-4 sm:grid-cols-2"><div><label for="feature-module" class="mb-1.5 block text-xs font-medium text-slate-700">Modul</label><input id="feature-module" name="module" maxlength="100" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="feature-quote" class="mb-1.5 block text-xs font-medium text-slate-700">Penawaran (opsional)</label><input id="feature-quote" name="quoted_amount" type="text" inputmode="numeric" data-money class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div></div>'
-        . '<div><label for="feature-description" class="mb-1.5 block text-xs font-medium text-slate-700">Deskripsi <span class="text-rose-500">*</span></label><textarea id="feature-description" name="description" rows="3" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div>'
-        . '<div><label for="feature-reason" class="mb-1.5 block text-xs font-medium text-slate-700">Alasan kebutuhan</label><textarea id="feature-reason" name="reason" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div></form>',
-    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="feature-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan permintaan</button>',
-]) ?>
-<?php endif; ?>

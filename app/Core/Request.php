@@ -75,8 +75,18 @@ final class Request
 
     public function header(string $name): ?string
     {
-        $key = 'HTTP_' . strtoupper(str_replace('-', '_', $name));
-        return isset($_SERVER[$key]) ? (string) $_SERVER[$key] : null;
+        $normalized = strtoupper(str_replace('-', '_', $name));
+
+        // Sebagian SAPI (Apache/FastCGI) menaruh Content-Type/Content-Length/Auth
+        // tanpa prefiks HTTP_, sehingga isJson() dulu selalu false dan body JSON
+        // dianggap kosong.
+        foreach (['HTTP_' . $normalized, $normalized] as $key) {
+            if (isset($_SERVER[$key])) {
+                return (string) $_SERVER[$key];
+            }
+        }
+
+        return null;
     }
 
     public function rawBody(): string

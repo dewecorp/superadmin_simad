@@ -13,6 +13,7 @@ use App\Core\Response;
 use App\Core\UploadService;
 use App\Services\FeatureRegistryService;
 use App\Services\LicenseService;
+use App\Services\NotificationService;
 use App\Services\PackageConfigService;
 use App\Services\SigningService;
 use App\Services\UpdateService;
@@ -46,6 +47,13 @@ final class LicenseApiController extends Controller
         }
         [$license, $code, $message, $secret] = $result;
         $package = Database::fetch('SELECT * FROM packages WHERE id = ?', [(int) $license['package_id']]);
+        $customer = Database::fetch('SELECT name FROM customers WHERE id = ?', [(int) $license['customer_id']]);
+        NotificationService::admins(
+            'license_activation',
+            'Aktivasi lisensi baru',
+            ($customer['name'] ?? 'Pelanggan') . ' · ' . $installationId . ' · ' . $license['license_number'],
+            '/licenses/' . (int) $license['id']
+        );
         $token = $result['perpetual_token'] ?? ($license['perpetual_token'] ?? null);
         ApiGuard::signedJson([
             'success' => true,
@@ -67,6 +75,7 @@ final class LicenseApiController extends Controller
                 'token_key_id' => $token ? SigningService::keyId(SigningService::LICENSE) : null,
                 'starts_at' => $license['starts_at'],
                 'ends_at' => $license['ends_at'],
+                'activated_at' => $license['activated_at'] ?? null,
                 'status' => $license['status'],
                 'offline_grace_days' => (int) $license['offline_grace_days'],
                 'validation_interval_hours' => (int) $license['validation_interval_hours'],
@@ -111,6 +120,7 @@ final class LicenseApiController extends Controller
                 'token_key_id' => !empty($license['perpetual_token']) ? SigningService::keyId(SigningService::LICENSE) : null,
                 'starts_at' => $license['starts_at'],
                 'ends_at' => $license['ends_at'],
+                'activated_at' => $license['activated_at'] ?? null,
                 'offline_grace_days' => (int) $license['offline_grace_days'],
                 'validation_interval_hours' => (int) $license['validation_interval_hours'],
                 'server_time' => date(DATE_ATOM),
@@ -141,7 +151,9 @@ final class LicenseApiController extends Controller
             'update_status' => $this->nullableString('update_status', 30),
             'domain' => $this->nullableString('domain', 191),
         ];
-        Database::update('installations', array_filter([
+        // Consent monitoring dikirim oleh pelanggan melalui heartbeat bertanda tangan.
+        $consent = $this->nullableBool('monitoring_consent');
+        $fields = array_filter([
             'app_version' => $payload['app_version'],
             'php_version' => $payload['php_version'],
             'storage_used_mb' => $payload['storage_used_mb'],
@@ -149,10 +161,15 @@ final class LicenseApiController extends Controller
             'backup_status' => $payload['backup_status'],
             'last_seen_at' => $now,
             'updated_at' => $now,
-        ], static fn ($value) => $value !== null), 'id = ?', [(int) $installation['id']]);
+        ], static fn ($value) => $value !== null);
+        if ($consent !== null) {
+            $fields['monitoring_consent'] = $consent ? 1 : 0;
+        }
+        Database::update('installations', $fields, 'id = ?', [(int) $installation['id']]);
 
+        $effectiveConsent = $consent ?? ((int) $installation['monitoring_consent'] === 1);
         $recorded = false;
-        if ((int) $installation['monitoring_consent'] === 1) {
+        if ($effectiveConsent) {
             Database::insert('installation_heartbeats', [
                 'installation_id' => (int) $installation['id'],
                 'app_version' => $payload['app_version'],
@@ -174,7 +191,7 @@ final class LicenseApiController extends Controller
             'message' => $recorded ? 'Heartbeat diterima.' : 'Heartbeat diterima. Metadata tidak disimpan karena pelanggan belum memberi persetujuan monitoring.',
             'data' => [
                 'received_at' => $now,
-                'monitoring_consent' => (int) $installation['monitoring_consent'] === 1,
+                'monitoring_consent' => $effectiveConsent,
                 'recorded' => $recorded,
             ],
         ], $auth['secret']);
@@ -598,5 +615,17 @@ final class LicenseApiController extends Controller
     {
         $value = $this->request->input($key, null);
         return is_string($value) && in_array($value, $allowed, true) ? $value : null;
+    }
+
+    private function nullableBool(string $key): ?bool
+    {
+        $value = $this->request->input($key, null);
+        if ($value === null || $value === '') return null;
+        if (is_bool($value)) return $value;
+        if (is_int($value) || is_float($value)) return (int) $value === 1;
+        $normalized = strtolower(trim((string) $value));
+        if (in_array($normalized, ['1', 'true', 'yes', 'on'], true)) return true;
+        if (in_array($normalized, ['0', 'false', 'no', 'off'], true)) return false;
+        return null;
     }
 }

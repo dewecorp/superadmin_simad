@@ -7,7 +7,7 @@
 
         <div class="hidden min-w-0 md:block">
             <h1 class="truncate text-sm font-semibold text-slate-900"><?= e($title ?? 'Dashboard') ?></h1>
-            <p class="text-[11px] text-slate-400"><?= e(date('l, d F Y')) ?></p>
+            <p class="text-[11px] text-slate-400"><time data-jakarta-clock datetime="<?= e(date('c')) ?>"><?= e(date_id(date('Y-m-d H:i:s'), 'l, d F Y · H:i')) ?> WIB</time></p>
         </div>
 
         <form action="<?= e(url('/search')) ?>" method="get" class="ml-auto hidden w-full max-w-md md:block">

@@ -23,6 +23,7 @@ $username = 'uitest' . strtolower($suffix);
 $password = 'TestPass!' . $suffix;
 $cookieFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'sbm_ui_' . $suffix . '.cookie';
 $featureCode = 'test.ui.' . strtolower($suffix);
+$bulkFeatureCode = 'test.bulk.' . strtolower($suffix);
 
 $adminId = Database::insert('admins', [
     'name' => 'UI Test Admin',
@@ -43,6 +44,21 @@ $featureId = Database::insert('features', [
     'module' => 'UI',
     'version' => '1.0.0',
     'status' => 'active',
+    'source' => 'test',
+    'first_seen_at' => date('Y-m-d H:i:s'),
+    'last_seen_at' => date('Y-m-d H:i:s'),
+    'created_at' => date('Y-m-d H:i:s'),
+    'updated_at' => date('Y-m-d H:i:s'),
+]);
+
+$bulkFeatureId = Database::insert('features', [
+    'code' => $bulkFeatureCode,
+    'name' => 'UI Bulk Test Feature',
+    'description' => 'Feature used by bulk activation UI test',
+    'category' => 'Test',
+    'module' => 'UI',
+    'version' => '1.0.0',
+    'status' => 'unassigned',
     'source' => 'test',
     'first_seen_at' => date('Y-m-d H:i:s'),
     'last_seen_at' => date('Y-m-d H:i:s'),
@@ -128,8 +144,15 @@ try {
 
     $catalog = $request('GET', '/feature-registry');
     $assert('catalog page 200', $catalog['status'] === 200, 'status=' . $catalog['status']);
-    $assert('catalog lists feature code', str_contains($catalog['body'], $featureCode));
+    $catalogFiltered = $request('GET', '/feature-registry?q=' . urlencode($featureCode));
+    $assert('catalog lists feature code', str_contains($catalogFiltered['body'], $featureCode), 'status=' . $catalogFiltered['status']);
     $assert('catalog shows unassigned/active labels', str_contains($catalog['body'], 'Dijual (aktif)'));
+    $assert('catalog marks active sidebar menu', str_contains($catalog['body'], 'data-sidebar-active'));
+    $assert('catalog has no create button', !str_contains($catalog['body'], 'modal-create-feature'));
+
+    $ticketPage = $request('GET', '/support/tickets');
+    $assert('ticket page 200', $ticketPage['status'] === 200, 'status=' . $ticketPage['status']);
+    $assert('ticket page has no create button', !str_contains($ticketPage['body'], 'modal-create-ticket'));
 
     $versions = $request('GET', '/feature-registry/versions');
     $assert('config history page 200', $versions['status'] === 200, 'status=' . $versions['status']);
@@ -138,6 +161,8 @@ try {
     $assert('package page 200', $packages['status'] === 200, 'status=' . $packages['status']);
     $assert('package form exposes catalog checkboxes', str_contains($packages['body'], 'name="feature_codes[]"'));
     $assert('package form shows test feature code', str_contains($packages['body'], $featureCode));
+    $assert('package form has select-all control', str_contains($packages['body'], 'data-feature-select-all'));
+    $assert('package form shows selected feature counter', str_contains($packages['body'], 'data-feature-selected-count'));
 
     $pageToken = $tokenFrom($catalog['body']);
     echo "Subscriptions: internal package without billing\n";
@@ -168,6 +193,16 @@ try {
     $sync = $request('POST', '/feature-registry/request-sync', ['_token' => $pageToken]);
     $assert('sync requested action works', in_array($sync['status'], [302, 303], true), 'status=' . $sync['status']);
 
+    $bulk = $request('POST', '/feature-registry/activate-all', [
+        '_token' => $pageToken,
+        'q' => $bulkFeatureCode,
+    ]);
+    $assert('bulk activate accepted', in_array($bulk['status'], [302, 303], true), 'status=' . $bulk['status']);
+    $bulkStatus = Database::value('SELECT status FROM features WHERE id = ?', [$bulkFeatureId]);
+    $assert('bulk activate sets unassigned feature active', $bulkStatus === 'active', 'status=' . (string) $bulkStatus);
+    $inactiveStatus = Database::value('SELECT status FROM features WHERE id = ?', [$featureId]);
+    $assert('bulk activate leaves inactive feature untouched', $inactiveStatus === 'inactive', 'status=' . (string) $inactiveStatus);
+
     $forbidden = $request('GET', '/feature-registry/999999');
     $assert('unknown catalog route returns 404', $forbidden['status'] === 404, 'status=' . $forbidden['status']);
 } finally {
@@ -176,6 +211,7 @@ try {
     Database::delete('admin_role_assignments', 'admin_id = ?', [$adminId]);
     Database::delete('admins', 'id = ?', [$adminId]);
     Database::delete('features', 'id = ?', [$featureId]);
+    Database::delete('features', 'id = ?', [$bulkFeatureId]);
     $subIds = Database::fetchAll('SELECT id FROM subscriptions WHERE customer_id = ?', [$customerId]);
     foreach ($subIds as $row) {
         Database::delete('subscription_histories', 'subscription_id = ?', [(int) $row['id']]);

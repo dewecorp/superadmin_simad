@@ -67,6 +67,7 @@ $router->post('/packages/{id}/delete', [PackageController::class, 'destroy'], ['
 $router->get('/feature-registry', [FeatureRegistryController::class, 'index'], ['auth', 'permission:catalog.view']);
 $router->get('/feature-registry/versions', [FeatureRegistryController::class, 'versions'], ['auth', 'permission:catalog.view']);
 $router->post('/feature-registry/request-sync', [FeatureRegistryController::class, 'requestSync'], ['auth', 'permission:catalog.sync']);
+$router->post('/feature-registry/activate-all', [FeatureRegistryController::class, 'activateAll'], ['auth', 'permission:catalog.manage']);
 $router->post('/feature-registry/{id}/status', [FeatureRegistryController::class, 'setStatus'], ['auth', 'permission:catalog.manage']);
 
 // Licenses
@@ -106,7 +107,6 @@ $router->get('/finance/arrears', [FinanceController::class, 'arrears'], ['auth',
 
 // Support tickets
 $router->get('/support/tickets', [TicketController::class, 'index'], ['auth', 'permission:tickets.view']);
-$router->post('/support/tickets', [TicketController::class, 'store'], ['auth', 'permission:tickets.manage']);
 $router->get('/support/tickets/{id}', [TicketController::class, 'show'], ['auth', 'permission:tickets.view']);
 $router->post('/support/tickets/{id}/reply', [TicketController::class, 'reply'], ['auth', 'permission:tickets.manage']);
 $router->post('/support/tickets/{id}/status', [TicketController::class, 'changeStatus'], ['auth', 'permission:tickets.manage']);
@@ -116,7 +116,6 @@ $router->get('/support/attachments/{id}', [TicketController::class, 'serveAttach
 
 // Feature / custom requests
 $router->get('/features', [FeatureRequestController::class, 'index'], ['auth', 'permission:features.view']);
-$router->post('/features', [FeatureRequestController::class, 'store'], ['auth', 'permission:features.manage']);
 $router->get('/features/{id}', [FeatureRequestController::class, 'show'], ['auth', 'permission:features.view']);
 $router->post('/features/{id}/update', [FeatureRequestController::class, 'update'], ['auth', 'permission:features.manage']);
 

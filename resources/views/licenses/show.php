@@ -46,6 +46,24 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
 </div>
 <?php endif; ?>
 
+<?php if (!$activationToken && $canManage && !in_array($license['status'], ['cancelled', 'suspended'], true)): ?>
+<div class="mb-4 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <p class="text-xs font-semibold text-slate-900">Token aktivasi tidak tersedia</p>
+            <p class="mt-1 text-[11px] text-slate-500">Token lama tidak dapat ditampilkan lagi. Terbitkan token baru jika token hilang, kedaluwarsa, atau aktivasi gagal dengan <em>Token aktivasi tidak valid</em>.</p>
+            <?php if (!empty($license['activated_at'])): ?>
+            <p class="mt-1 text-[11px] text-amber-700">Lisensi ini sudah pernah diaktivasi. Aktivasi ulang akan merotasi API secret, sehingga SIMAD wajib mengaktifkan ulang dengan token baru ini.</p>
+            <?php endif; ?>
+        </div>
+        <form action="<?= e(url('/licenses/' . $license['id'] . '/regenerate-token')) ?>" method="post" data-confirm="Token aktivasi lama akan langsung tidak berlaku. Terbitkan token baru?" data-confirm-title="Terbitkan Token Aktivasi">
+            <?= csrf_field() ?>
+            <button class="rounded-xl bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-700">Terbitkan token aktivasi</button>
+        </form>
+    </div>
+</div>
+<?php endif; ?>
+
 <div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card">
     <p class="text-xs font-semibold text-slate-900">Data untuk aktivasi SIMAD</p>
     <p class="mt-1 text-[11px] text-slate-500">Pastikan nilai ini sama persis dengan yang ada di halaman Lisensi SIMAD.</p>

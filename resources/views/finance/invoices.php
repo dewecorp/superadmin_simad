@@ -73,8 +73,13 @@
             + '<div class="sm:col-span-1"><button type="button" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-xs text-rose-600" data-remove-item>Hapus</button></div>';
         return wrapper;
     }
-    if (container && !container.querySelector('[data-item]')) container.appendChild(row());
-    addButton?.addEventListener('click', () => container.appendChild(row()));
+    function appendRow() {
+        const item = row();
+        container.appendChild(item);
+        window.SBM?.initMoneyInputs(item);
+    }
+    if (container && !container.querySelector('[data-item]')) appendRow();
+    addButton?.addEventListener('click', appendRow);
     container?.addEventListener('click', (event) => {
         const button = event.target.closest('[data-remove-item]');
         if (!button) return;

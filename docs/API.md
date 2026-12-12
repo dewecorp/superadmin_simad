@@ -181,13 +181,15 @@ Body metadata operasional saja:
   "storage_limit_mb": 10240,
   "backup_status": "ok",
   "update_status": "idle",
-  "domain": "simad.madrasah.sch.id"
+  "domain": "simad.madrasah.sch.id",
+  "monitoring_consent": true
 }
 ```
 
-`last_seen_at` instalasi selalu diperbarui. Riwayat `installation_heartbeats` hanya
-disimpan jika pelanggan memberi `monitoring_consent = 1`. Tidak ada konten madrasah
-(nilai rapor, data siswa, dokumen) yang boleh dikirim.
+`monitoring_consent` opsional dan dikirim oleh pelanggan dari halaman Lisensi. Bila ada,
+nilainya memperbarui persetujuan instalasi. `last_seen_at` instalasi selalu diperbarui.
+Riwayat `installation_heartbeats` hanya disimpan jika `monitoring_consent = 1`. Tidak ada
+konten madrasah (nilai rapor, data siswa, dokumen) yang boleh dikirim.
 
 `backup_status`: `ok|failed|unknown`.
 

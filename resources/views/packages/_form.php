@@ -58,6 +58,14 @@ $extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) 
             <?php if (empty($featureGroups)): ?>
                 <p class="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-3.5 py-4 text-xs text-slate-500">Katalog fitur belum berisi fitur aktif. Lakukan sinkronisasi manifest dan aktifkan fitur terlebih dahulu di <a href="<?= e(url('/feature-registry')) ?>" class="font-semibold text-navy-700 hover:underline">Katalog Fitur</a>.</p>
             <?php else: ?>
+                <?php $selectAllId = 'pk-select-all-' . preg_replace('/[^a-zA-Z0-9_-]/', '-', $formId); ?>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
+                    <label for="<?= e($selectAllId) ?>" class="flex cursor-pointer items-center gap-2 text-[11px] font-medium text-slate-700">
+                        <input type="checkbox" id="<?= e($selectAllId) ?>" data-feature-select-all class="rounded border-slate-300">
+                        Pilih semua fitur
+                    </label>
+                    <span class="text-[10px] text-slate-400"><span data-feature-selected-count>0</span> / <?= count($registryNames) ?> dipilih</span>
+                </div>
                 <div class="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
                     <?php foreach ($featureGroups as $groupLabel => $groupFeatures): ?>
                         <div>

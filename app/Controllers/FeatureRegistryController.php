@@ -14,32 +14,14 @@ final class FeatureRegistryController extends Controller
     public function index(): void
     {
         $this->authorize('catalog.view');
-        $q = trim((string) $this->request->query('q', ''));
-        $status = (string) $this->request->query('status', '');
-        $category = (string) $this->request->query('category', '');
-        $module = (string) $this->request->query('module', '');
-        $page = max(1, (int) $this->request->query('page', 1));
+        $all = $this->request->all();
+        $q = trim((string) ($all['q'] ?? ''));
+        $status = (string) ($all['status'] ?? '');
+        $category = (string) ($all['category'] ?? '');
+        $module = (string) ($all['module'] ?? '');
+        $page = max(1, (int) ($all['page'] ?? 1));
 
-        $where = ['deleted_at IS NULL'];
-        $params = [];
-        if ($q !== '') {
-            $where[] = '(code LIKE ? OR name LIKE ? OR description LIKE ?)';
-            $like = '%' . $q . '%';
-            array_push($params, $like, $like, $like);
-        }
-        if (in_array($status, FeatureRegistryService::STATUSES, true)) {
-            $where[] = 'status = ?';
-            $params[] = $status;
-        }
-        if ($category !== '') {
-            $where[] = 'category = ?';
-            $params[] = $category;
-        }
-        if ($module !== '') {
-            $where[] = 'module = ?';
-            $params[] = $module;
-        }
-        $whereSql = implode(' AND ', $where);
+        [$whereSql, $params] = $this->buildFilters($all);
         $total = (int) Database::value('SELECT COUNT(*) FROM features WHERE ' . $whereSql, $params);
         $meta = $this->paginate($total, $page, 20);
         $features = Database::fetchAll(
@@ -61,6 +43,11 @@ final class FeatureRegistryController extends Controller
              ORDER BY l.id DESC LIMIT 8"
         );
         $config = PackageConfigService::current();
+        $filteredUnassigned = 0;
+        if ($status === '' || $status === 'unassigned') {
+            [$unassignedWhere, $unassignedParams] = $this->buildFilters($all, 'unassigned');
+            $filteredUnassigned = (int) Database::value('SELECT COUNT(*) FROM features WHERE ' . $unassignedWhere, $unassignedParams);
+        }
 
         $this->view('feature-registry/index', [
             'title' => 'Katalog Fitur',
@@ -71,6 +58,7 @@ final class FeatureRegistryController extends Controller
             'modules' => $modules,
             'syncLogs' => $syncLogs,
             'config' => $config,
+            'filteredUnassigned' => $filteredUnassigned,
             'meta' => $meta,
             'q' => $q,
             'status' => $status,
@@ -78,6 +66,79 @@ final class FeatureRegistryController extends Controller
             'module' => $module,
             'breadcrumbs' => [['label' => 'Produk & Paket', 'url' => url('/products')], ['label' => 'Katalog Fitur']],
         ]);
+    }
+
+    /**
+     * Build WHERE clause for catalog listing and bulk actions from current filters.
+     *
+     * @param array<string,mixed> $input
+     * @return array{0:string,1:array<int,string>}
+     */
+    private function buildFilters(array $input, ?string $forceStatus = null): array
+    {
+        $q = trim((string) ($input['q'] ?? ''));
+        $status = $forceStatus ?? (string) ($input['status'] ?? '');
+        $category = trim((string) ($input['category'] ?? ''));
+        $module = trim((string) ($input['module'] ?? ''));
+
+        $where = ['deleted_at IS NULL'];
+        $params = [];
+        if ($q !== '') {
+            $where[] = '(code LIKE ? OR name LIKE ? OR description LIKE ?)';
+            $like = '%' . $q . '%';
+            array_push($params, $like, $like, $like);
+        }
+        if (in_array($status, FeatureRegistryService::STATUSES, true)) {
+            $where[] = 'status = ?';
+            $params[] = $status;
+        }
+        if ($category !== '') {
+            $where[] = 'category = ?';
+            $params[] = $category;
+        }
+        if ($module !== '') {
+            $where[] = 'module = ?';
+            $params[] = $module;
+        }
+        return [implode(' AND ', $where), $params];
+    }
+
+    /**
+     * Activate every not-yet-assigned feature in the current filter scope.
+     * Deliberately inactive features stay inactive: the Owner must opt them back in one by one.
+     */
+    public function activateAll(): void
+    {
+        $this->authorize('catalog.manage');
+        $all = $this->request->all();
+        [$whereSql, $params] = $this->buildFilters($all, 'unassigned');
+
+        $affected = Database::query(
+            'UPDATE features SET status = ?, updated_at = ? WHERE ' . $whereSql,
+            array_merge(['active', date('Y-m-d H:i:s')], $params)
+        )->rowCount();
+
+        if ($affected < 1) {
+            flash('info', 'Tidak Ada Perubahan', 'Semua fitur pada cakupan filter ini sudah aktif atau tidak ada fitur berstatus belum ditetapkan.');
+            redirect('/feature-registry' . $this->filterQuery($all));
+        }
+
+        $version = PackageConfigService::publish('Aktivasi massal ' . $affected . ' fitur', (int) $this->admin()['id']);
+        $this->audit('feature.status.bulk', 'feature', null, 'Aktivasi massal ' . $affected . ' fitur menjadi aktif', ['config_version' => (int) $version['version']]);
+        flash('success', 'Fitur Diaktifkan', $affected . ' fitur berhasil diaktifkan. Konfigurasi paket versi ' . (int) $version['version'] . ' diterbitkan. Centang fitur pada paket untuk mulai dijual.');
+        redirect('/feature-registry' . $this->filterQuery($all));
+    }
+
+    /** Preserve active filters after a bulk action. */
+    private function filterQuery(array $input): string
+    {
+        $query = array_filter([
+            'q' => trim((string) ($input['q'] ?? '')),
+            'status' => trim((string) ($input['status'] ?? '')),
+            'category' => trim((string) ($input['category'] ?? '')),
+            'module' => trim((string) ($input['module'] ?? '')),
+        ], static fn ($value) => $value !== '');
+        return $query ? '?' . http_build_query($query) : '';
     }
 
     public function setStatus(string $id): void

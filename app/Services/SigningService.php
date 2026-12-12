@@ -33,6 +33,16 @@ final class SigningService
         return self::keyDirectory() . DIRECTORY_SEPARATOR . ($purpose === self::LICENSE ? 'license' : 'release') . '_ed25519.json';
     }
 
+    public static function isConfigured(string $purpose): bool
+    {
+        $path = self::privateKeyPath($purpose);
+        if (!is_file($path)) {
+            return false;
+        }
+        $data = json_decode((string) @file_get_contents($path), true);
+        return is_array($data) && !empty($data['public']) && !empty($data['secret']);
+    }
+
     public static function publicKeysFile(): string
     {
         return SBM_ROOT . DIRECTORY_SEPARATOR . 'config' . DIRECTORY_SEPARATOR . 'signing_public_keys.php';

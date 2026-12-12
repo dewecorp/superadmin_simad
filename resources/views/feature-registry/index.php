@@ -34,7 +34,20 @@ $canSync = Auth::can('catalog.sync');
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-    <div class="border-b border-slate-100 px-4 py-3"><p class="text-xs font-medium text-slate-600"><?= number_format($meta['total'], 0, ',', '.') ?> fitur terdaftar</p></div>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <p class="text-xs font-medium text-slate-600"><?= number_format($meta['total'], 0, ',', '.') ?> fitur terdaftar<?= $filteredUnassigned > 0 ? ' · <span class="text-amber-600">' . (int) $filteredUnassigned . ' belum ditetapkan</span>' : '' ?></p>
+        <?php if ($canManage): ?>
+        <form action="<?= e(url('/feature-registry/activate-all')) ?>" method="post" data-confirm="<?= (int) $filteredUnassigned ?> fitur berstatus belum ditetapkan pada cakupan filter ini akan diaktifkan sekaligus. Fitur yang sengaja dinonaktifkan tidak ikut diubah. Lanjutkan?" data-confirm-title="Aktifkan Semua Fitur" data-confirm-button="Ya, aktifkan semua">
+            <?= csrf_field() ?>
+            <?php foreach (['q' => $q, 'category' => $category, 'module' => $module] as $name => $value): ?>
+                <?php if ((string) $value !== ''): ?><input type="hidden" name="<?= e($name) ?>" value="<?= e((string) $value) ?>"><?php endif; ?>
+            <?php endforeach; ?>
+            <button type="submit" class="rounded-xl bg-emerald-600 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300" <?= $filteredUnassigned > 0 ? '' : 'disabled' ?>>
+                <i data-lucide="check-check" class="mr-1 inline h-3.5 w-3.5"></i>Aktifkan semua<?= $filteredUnassigned > 0 ? ' (' . (int) $filteredUnassigned . ')' : '' ?>
+            </button>
+        </form>
+        <?php endif; ?>
+    </div>
     <?php if (empty($features)): ?>
         <?= component('empty-state', ['icon' => 'blocks', 'title' => 'Katalog masih kosong', 'message' => 'Minta instalasi SIMAD mengirim manifest fitur melalui sinkronisasi.']) ?>
     <?php else: ?>
