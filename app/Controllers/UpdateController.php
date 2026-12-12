@@ -8,7 +8,12 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\UploadService;
+use App\Services\ClientReleaseException;
+use App\Services\ClientReleaseService;
+use App\Services\LicenseService;
 use App\Services\SigningService;
+use App\Services\UpdateService;
+use Throwable;
 
 final class UpdateController extends Controller
 {
@@ -54,6 +59,19 @@ final class UpdateController extends Controller
             'failed' => (int) Database::value("SELECT COUNT(*) FROM update_deployments WHERE status = 'failed'"),
         ];
 
+        $source = null;
+        try {
+            $source = ClientReleaseService::check();
+        } catch (Throwable $e) {
+            $source = [
+                'ok' => false,
+                'message' => 'Sumber rilis resmi belum dapat diperiksa.',
+                'latest' => null,
+                'imported' => null,
+                'available' => false,
+            ];
+        }
+
         $this->view('updates/index', [
             'title' => 'Rilis & Update',
             'releases' => $releases,
@@ -62,91 +80,61 @@ final class UpdateController extends Controller
             'status' => $status,
             'channel' => $channel,
             'counts' => $counts,
+            'source' => $source,
             'breadcrumbs' => [['label' => 'Rilis & Update']],
         ]);
     }
 
-    public function store(): void
+    public function refresh(): void
     {
         $this->authorize('releases.manage');
-        $data = $this->validateOrBack([
-            'version' => 'required|max:30|unique:software_releases,version',
-            'name' => 'required|max:150',
-            'channel' => 'required|in:stable,beta,security',
-            'release_date' => 'nullable|date',
-            'description' => 'nullable',
-            'changelog' => 'nullable',
-            'bug_fixes' => 'nullable',
-            'new_features' => 'nullable',
-            'database_changes' => 'nullable',
-            'db_schema_version' => 'nullable|max:30',
-            'min_version' => 'nullable|max:30',
-            'min_php_version' => 'nullable|max:30',
-            'dependencies' => 'nullable',
-            'target_package_codes' => 'nullable',
-            'is_mandatory' => 'nullable',
-        ], '/updates');
-        $file = $this->request->file('package');
-        if (!$file || empty($file['name'])) {
-            flash('error', 'Paket Wajib', 'Unggah paket rilis (ZIP) agar checksum dapat dihitung.');
+        ClientReleaseService::clearCache();
+        $source = ClientReleaseService::check(true);
+        if (!empty($source['ok'])) {
+            if (!empty($source['available'])) {
+                flash('info', 'Rilis Baru Ditemukan', 'Sumber resmi memiliki rilis v' . ($source['latest']['version'] ?? '') . ' yang belum diterbitkan.');
+            } else {
+                flash('success', 'Sumber Resmi Diperiksa', 'Rilis terbaru pada sumber resmi sudah diterbitkan.');
+            }
+        } else {
+            flash('warning', 'Sumber Belum Dapat Diperiksa', (string) ($source['message'] ?? 'Coba lagi beberapa saat.'));
+        }
+        redirect('/updates');
+    }
+
+    public function import(): void
+    {
+        $this->authorize('releases.manage');
+        $sha = strtolower(trim((string) $this->request->input('sha', '')));
+        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+            flash('error', 'Rilis Tidak Valid', 'Pilih rilis dari sumber resmi terlebih dahulu.');
             redirect('/updates');
         }
         try {
-            $stored = UploadService::store($file, 'releases/' . preg_replace('/[^0-9A-Za-z._-]/', '_', $data['version']), (array) config('uploads.release_mimes'), 200 * 1024 * 1024);
-            $absolute = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $stored['file_path']);
-            $checksum = hash_file('sha256', $absolute);
-            $signature = SigningService::signFile($absolute, SigningService::RELEASE);
-            $keyId = SigningService::keyId(SigningService::RELEASE);
-            $releaseId = Database::transaction(function () use ($data, $stored, $checksum, $signature, $keyId): int {
-                $now = date('Y-m-d H:i:s');
-                $id = Database::insert('software_releases', [
-                    'version' => $data['version'],
-                    'name' => $data['name'],
-                    'channel' => $data['channel'],
-                    'release_date' => $data['release_date'] ?: null,
-                    'description' => $data['description'] ?: null,
-                    'changelog' => $data['changelog'] ?: null,
-                    'bug_fixes' => $data['bug_fixes'] ?: null,
-                    'new_features' => $data['new_features'] ?: null,
-                    'database_changes' => $data['database_changes'] ?: null,
-                    'db_schema_version' => $data['db_schema_version'] ?: null,
-                    'min_version' => $data['min_version'] ?: null,
-                    'min_php_version' => $data['min_php_version'] ?: null,
-                    'dependencies' => $this->normalizeJsonInput($data['dependencies'] ?? null),
-                    'target_package_codes' => $this->normalizePackageCodes($data['target_package_codes'] ?? null),
-                    'signature' => $signature,
-                    'signature_algorithm' => 'ed25519',
-                    'signing_key_id' => $keyId,
-                    'signed_at' => $now,
-                    'is_mandatory' => !empty($data['is_mandatory']) ? 1 : 0,
-                    'status' => 'draft',
-                    'created_by' => Auth::id(),
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]);
-                Database::insert('release_files', [
-                    'release_id' => $id,
-                    'file_name' => $stored['original_name'],
-                    'file_path' => $stored['file_path'],
-                    'file_size' => (int) $stored['size_bytes'],
-                    'checksum_sha256' => $checksum,
-                    'signature' => $signature,
-                    'signature_algorithm' => 'ed25519',
-                    'signing_key_id' => $keyId,
-                    'signed_at' => $now,
-                    'mime_type' => $stored['mime_type'],
-                    'created_at' => $now,
-                ]);
-                $this->syncTargetPackages($id, (array) $this->request->input('package_ids', []));
-                return $id;
-            });
-        } catch (\Throwable $e) {
-            flash('error', 'Rilis Gagal Dibuat', $e->getMessage());
+            $result = ClientReleaseService::import($sha, Auth::id());
+        } catch (ClientReleaseException $e) {
+            flash('error', 'Rilis Gagal Diterbitkan', $e->getMessage());
+            redirect('/updates');
+        } catch (Throwable $e) {
+            error_log('Release import failed: ' . $e->getMessage());
+            flash('error', 'Rilis Gagal Diterbitkan', 'Terjadi kesalahan saat menerbitkan rilis. Periksa log server.');
             redirect('/updates');
         }
-        $this->audit('release.created', 'release', (string) $releaseId, 'Rilis ' . $data['version'] . ' dibuat', ['checksum' => $checksum]);
-        flash('success', 'Rilis Dibuat', 'Paket tersimpan dengan checksum SHA-256. Publikasikan setelah verifikasi.');
-        redirect('/updates/' . $releaseId);
+
+        if (!empty($result['already'])) {
+            flash('info', 'Rilis Sudah Ada', 'Rilis v' . $result['version'] . ' sudah diterbitkan sebelumnya.');
+            redirect('/updates/' . (int) $result['release_id']);
+        }
+        $this->audit('release.imported', 'release', (string) $result['release_id'], 'Rilis ' . $result['version'] . ' diterbitkan dari sumber resmi', [
+            'commit' => $sha,
+            'deployments' => (int) $result['deployments'],
+        ]);
+        flash(
+            'success',
+            'Rilis Diterbitkan',
+            'v' . $result['version'] . ' siap dipasang daring. ' . (int) $result['deployments'] . ' instalasi aktif dibuka untuk pembaruan.'
+        );
+        redirect('/updates/' . (int) $result['release_id']);
     }
 
     public function show(string $id): void
@@ -161,29 +149,28 @@ final class UpdateController extends Controller
              WHERE ud.release_id = ? ORDER BY ud.created_at DESC',
             [(int) $id]
         );
-        $installations = Database::fetchAll(
-            "SELECT i.id, i.installation_id, i.name, i.domain, i.app_version, c.name AS customer_name
-             FROM installations i JOIN customers c ON c.id = i.customer_id
-             WHERE i.deleted_at IS NULL AND i.status = 'active' ORDER BY c.name"
-        );
         $packages = Database::fetchAll(
             "SELECT p.id, p.code, p.name, p.distribution FROM packages p
-             WHERE p.deleted_at IS NULL AND p.status = 'active' ORDER BY p.name"
+             WHERE p.deleted_at IS NULL AND p.status = 'active'
+               AND COALESCE(p.perpetual_update_entitlement, 'included') <> 'none'
+             ORDER BY p.name"
         );
         $targetPackages = array_map('intval', array_column(
             Database::fetchAll('SELECT package_id FROM release_target_packages WHERE release_id = ?', [(int) $id]),
             'package_id'
         ));
-        $targetCodes = UpdateService::targetPackageCodes((int) $id);
+        $targetPackageNames = array_values(array_map(
+            static fn (array $row): string => (string) $row['name'],
+            array_filter($packages, static fn (array $row): bool => in_array((int) $row['id'], $targetPackages, true))
+        ));
         $this->view('updates/show', [
             'title' => 'Rilis ' . $release['version'],
             'release' => $release,
             'files' => $files,
             'deployments' => $deployments,
-            'installations' => $installations,
             'packages' => $packages,
             'targetPackages' => $targetPackages,
-            'targetCodes' => $targetCodes,
+            'targetPackageNames' => $targetPackageNames,
             'breadcrumbs' => [['label' => 'Rilis & Update', 'url' => url('/updates')], ['label' => $release['version']]],
         ]);
     }
@@ -210,7 +197,6 @@ final class UpdateController extends Controller
             'min_version' => 'nullable|max:30',
             'min_php_version' => 'nullable|max:30',
             'dependencies' => 'nullable',
-            'target_package_codes' => 'nullable',
             'is_mandatory' => 'nullable',
         ], '/updates/' . $id);
         Database::update('software_releases', [
@@ -226,11 +212,9 @@ final class UpdateController extends Controller
             'min_version' => $data['min_version'] ?: null,
             'min_php_version' => $data['min_php_version'] ?: null,
             'dependencies' => $this->normalizeJsonInput($data['dependencies'] ?? null),
-            'target_package_codes' => $this->normalizePackageCodes($data['target_package_codes'] ?? null),
             'is_mandatory' => !empty($data['is_mandatory']) ? 1 : 0,
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $id]);
-        $this->syncTargetPackages((int) $id, (array) $this->request->input('package_ids', []));
         $this->audit('release.updated', 'release', $id, 'Rilis ' . $release['version'] . ' diperbarui');
         flash('success', 'Rilis Diperbarui', 'Metadata rilis disimpan.');
         redirect('/updates/' . $id);
@@ -269,38 +253,134 @@ final class UpdateController extends Controller
             flash('error', 'Rilis Belum Siap', 'Publikasikan rilis sebelum menandai target distribusi.');
             redirect('/updates/' . $id);
         }
-        $all = $this->request->boolean('all');
-        $installationIds = array_map('intval', (array) $this->request->input('installation_ids', []));
-        if (!$all && !$installationIds) {
-            flash('error', 'Target Kosong', 'Pilih instalasi target atau tandai semua instalasi aktif.');
+
+        // Target distribusi adalah PAKET, bukan instalasi: semua instalasi aktif
+        // yang memakai paket terpilih akan menerima pembaruan ini.
+        $allPackages = $this->request->boolean('all_packages');
+        $packageIds = array_values(array_unique(array_filter(
+            array_map('intval', (array) $this->request->input('package_ids', [])),
+            static fn (int $value): bool => $value > 0
+        )));
+        if (!$allPackages && $packageIds === []) {
+            flash('error', 'Target Kosong', 'Pilih paket yang berhak menerima pembaruan ini.');
             redirect('/updates/' . $id);
         }
-        $targets = $all
-            ? Database::fetchAll("SELECT i.id, i.customer_id FROM installations i WHERE i.deleted_at IS NULL AND i.status = 'active'")
-            : Database::fetchAll('SELECT i.id, i.customer_id FROM installations i WHERE i.deleted_at IS NULL AND i.id IN (' . implode(',', array_fill(0, count($installationIds), '?')) . ')', $installationIds);
-        if (!$targets) {
-            flash('warning', 'Tidak Ada Target', 'Tidak ada instalasi aktif yang cocok.');
-            redirect('/updates/' . $id);
+
+        $packages = [];
+        if (!$allPackages) {
+            $placeholders = implode(',', array_fill(0, count($packageIds), '?'));
+            $packages = Database::fetchAll(
+                "SELECT id, code, name FROM packages
+                 WHERE deleted_at IS NULL
+                   AND COALESCE(perpetual_update_entitlement, 'included') <> 'none'
+                   AND id IN ({$placeholders}) ORDER BY name",
+                $packageIds
+            );
+            if (count($packages) !== count($packageIds)) {
+                flash('error', 'Paket Tidak Valid', 'Paket target harus aktif dan memiliki hak pembaruan.');
+                redirect('/updates/' . $id);
+            }
         }
-        $created = 0;
-        foreach ($targets as $target) {
-            $exists = Database::fetch('SELECT id FROM update_deployments WHERE release_id = ? AND installation_id = ?', [(int) $id, (int) $target['id']]);
-            if ($exists) continue;
-            $license = Database::fetch('SELECT id FROM licenses WHERE installation_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1', [(int) $target['id']]);
-            Database::insert('update_deployments', [
-                'release_id' => (int) $id,
-                'installation_id' => (int) $target['id'],
-                'license_id' => $license ? (int) $license['id'] : null,
-                'status' => 'pending',
-                'target_version' => $release['version'],
-                'attempt_count' => 0,
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ]);
-            $created++;
+        $codes = array_map(static fn (array $row): string => (string) $row['code'], $packages);
+
+        $installations = Database::fetchAll(
+            "SELECT i.id, i.customer_id,
+                (SELECT p.code FROM licenses l JOIN packages p ON p.id = l.package_id
+                 WHERE l.installation_id = i.id AND l.deleted_at IS NULL
+                 ORDER BY l.id DESC LIMIT 1) AS package_code,
+                (SELECT l.update_entitlement FROM licenses l
+                 WHERE l.installation_id = i.id AND l.deleted_at IS NULL
+                 ORDER BY l.id DESC LIMIT 1) AS license_update_entitlement
+             FROM installations i
+             WHERE i.deleted_at IS NULL AND i.status = 'active'"
+        );
+        $targets = array_values(array_filter(
+            $installations,
+            static function (array $row) use ($allPackages, $codes): bool {
+                if ($row['package_code'] === null) {
+                    return false;
+                }
+                // Paket tanpa hak pembaruan tidak boleh masuk target, sekalipun
+                // dipilih lewat "Semua paket".
+                if (LicenseService::updateEntitlement(['update_entitlement' => $row['license_update_entitlement']]) === 'none') {
+                    return false;
+                }
+                if ($allPackages) {
+                    return true;
+                }
+                return in_array((string) $row['package_code'], $codes, true);
+            }
+        ));
+
+        $now = date('Y-m-d H:i:s');
+        [$created, $removed] = Database::transaction(function () use ($id, $packages, $codes, $targets, $now, $release): array {
+            Database::delete('release_target_packages', 'release_id = ?', [(int) $id]);
+            foreach ($packages as $package) {
+                Database::insert('release_target_packages', [
+                    'release_id' => (int) $id,
+                    'package_id' => (int) $package['id'],
+                    'created_at' => $now,
+                ]);
+            }
+            Database::update('software_releases', [
+                'target_package_codes' => $codes ? json_encode($codes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $id]);
+
+            $targetIds = array_map(static fn (array $row): int => (int) $row['id'], $targets);
+            $removed = 0;
+            foreach (Database::fetchAll(
+                "SELECT id, installation_id FROM update_deployments WHERE release_id = ? AND status IN ('pending','downloading')",
+                [(int) $id]
+            ) as $pending) {
+                if (in_array((int) $pending['installation_id'], $targetIds, true)) {
+                    continue;
+                }
+                Database::delete('update_deployments', 'id = ?', [(int) $pending['id']]);
+                $removed++;
+            }
+
+            $created = 0;
+            foreach ($targets as $target) {
+                $exists = Database::fetch(
+                    'SELECT id FROM update_deployments WHERE release_id = ? AND installation_id = ?',
+                    [(int) $id, (int) $target['id']]
+                );
+                if ($exists) {
+                    continue;
+                }
+                $license = Database::fetch(
+                    'SELECT id FROM licenses WHERE installation_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 1',
+                    [(int) $target['id']]
+                );
+                Database::insert('update_deployments', [
+                    'release_id' => (int) $id,
+                    'installation_id' => (int) $target['id'],
+                    'license_id' => $license ? (int) $license['id'] : null,
+                    'status' => 'pending',
+                    'target_version' => $release['version'],
+                    'attempt_count' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $created++;
+            }
+            return [$created, $removed];
+        });
+
+        $this->audit('release.deployed', 'release', $id, 'Target paket distribusi diperbarui', [
+            'packages' => $codes,
+            'all_packages' => $allPackages,
+            'deployments_created' => $created,
+            'deployments_removed' => $removed,
+        ]);
+
+        if ($created > 0) {
+            $label = $allPackages ? 'semua paket' : (string) count($codes) . ' paket';
+            flash('success', 'Target Ditandai', $label . ' disimpan. ' . $created . ' instalasi aktif dibuka untuk pembaruan.');
+        } else {
+            flash('warning', 'Target Paket Disimpan', 'Belum ada instalasi aktif pada paket terpilih yang perlu dibuka.');
         }
-        $this->audit('release.deployed', 'release', $id, $created . ' target distribusi ditambahkan');
-        flash('success', 'Target Ditandai', $created . ' instalasi ditambahkan ke daftar distribusi rilis.');
         redirect('/updates/' . $id);
     }
 
@@ -418,29 +498,6 @@ final class UpdateController extends Controller
             throw new \InvalidArgumentException('Dependensi harus berupa JSON array/objek yang valid.');
         }
         return json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-    }
-
-    private function normalizePackageCodes(mixed $value): ?string
-    {
-        $value = trim((string) ($value ?? ''));
-        if ($value === '') return null;
-        $codes = array_values(array_filter(array_map('trim', preg_split('/[\s,]+/', $value) ?: [])));
-        return $codes ? json_encode($codes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
-    }
-
-    private function syncTargetPackages(int $releaseId, array $packageIds): void
-    {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $packageIds), static fn (int $id) => $id > 0)));
-        Database::delete('release_target_packages', 'release_id = ?', [$releaseId]);
-        foreach ($ids as $packageId) {
-            $exists = Database::value('SELECT COUNT(*) FROM packages WHERE id = ? AND deleted_at IS NULL', [$packageId]);
-            if ((int) $exists === 0) continue;
-            Database::insert('release_target_packages', [
-                'release_id' => $releaseId,
-                'package_id' => $packageId,
-                'created_at' => date('Y-m-d H:i:s'),
-            ]);
-        }
     }
 
     public function downloadFile(string $id): void

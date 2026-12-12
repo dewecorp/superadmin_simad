@@ -22,9 +22,25 @@ if (!function_exists('url')) {
 }
 
 if (!function_exists('asset')) {
+    /**
+     * URL aset statis dengan penanda versi otomatis.
+     *
+     * Browser sering menyimpan app.js lama walau kode sudah berubah; stempel
+     * waktu file memastikan perubahan JS/CSS langsung dipakai tanpa hard reload.
+     */
     function asset(string $path): string
     {
-        return SBM_ASSET_BASE . '/' . ltrim($path, '/');
+        $relative = ltrim($path, '/');
+        $url = SBM_ASSET_BASE . '/' . $relative;
+        $file = SBM_ROOT . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'assets'
+            . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $relative);
+        if (is_file($file)) {
+            $version = filemtime($file);
+            if (is_int($version) && $version > 0) {
+                $url .= '?v=' . $version;
+            }
+        }
+        return $url;
     }
 }
 

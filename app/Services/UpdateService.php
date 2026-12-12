@@ -109,7 +109,7 @@ final class UpdateService
     {
         $current = trim((string) ($installation['app_version'] ?? ''));
         $minVersion = trim((string) ($release['min_version'] ?? ''));
-        if ($current !== '' && $minVersion !== '' && version_compare($current, $minVersion, '<')) {
+        if ($current !== '' && $minVersion !== '' && self::compareVersions($current, $minVersion) < 0) {
             return [false, 'min_version_not_met'];
         }
         $php = trim((string) ($installation['php_version'] ?? ''));
@@ -246,7 +246,30 @@ final class UpdateService
         if (count($currentParts) === 1 && strlen($current) !== strlen($candidate)) {
             return false;
         }
-        return version_compare($current, $candidate, '>=');
+        return self::compareVersions($current, $candidate) >= 0;
+    }
+
+    /**
+     * Compare version strings without float precision loss.
+     *
+     * Timestamp-style versions such as 20261129104945 exceed the precision of
+     * PHP floats, so version_compare() reports two different values as equal.
+     * All-digit versions are therefore compared as length-then-lexicographic
+     * ASCII strings; everything else keeps version_compare() semantics.
+     */
+    private static function compareVersions(string $a, string $b): int
+    {
+        $a = trim($a);
+        $b = trim($b);
+        if ($a !== '' && $b !== '' && ctype_digit($a) && ctype_digit($b)) {
+            $length = strlen($a) <=> strlen($b);
+            if ($length !== 0) {
+                return $length;
+            }
+            $cmp = strcmp($a, $b);
+            return $cmp < 0 ? -1 : ($cmp > 0 ? 1 : 0);
+        }
+        return version_compare($a, $b);
     }
 
     /**

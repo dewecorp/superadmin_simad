@@ -19,6 +19,7 @@
         initAutoModal();
         initFileNames();
         initFeatureSelectAll();
+        initCheckAll();
         initJakartaClock();
         initTabs();
         initMoneyInputs();
@@ -412,6 +413,30 @@
                 master.checked = items.length > 0 && checked === items.length;
                 master.indeterminate = checked > 0 && checked < items.length;
                 if (counter) counter.textContent = String(checked);
+            };
+            master.addEventListener('change', () => {
+                boxes().forEach((item) => { item.checked = master.checked; });
+                sync();
+            });
+            boxes().forEach((item) => item.addEventListener('change', sync));
+            sync();
+        });
+    }
+
+    // Master checkbox for any group inside the same form:
+    // <input type="checkbox" data-check-all="input[name='ids[]']">
+    // Toggles every matching box and mirrors partial selections as indeterminate.
+    function initCheckAll() {
+        $$('[data-check-all]').forEach((master) => {
+            const form = master.closest('form');
+            const selector = master.dataset.checkAll;
+            if (!form || !selector) return;
+            const boxes = () => $$(selector, form);
+            const sync = () => {
+                const items = boxes();
+                const checked = items.filter((item) => item.checked).length;
+                master.checked = items.length > 0 && checked === items.length;
+                master.indeterminate = checked > 0 && checked < items.length;
             };
             master.addEventListener('change', () => {
                 boxes().forEach((item) => { item.checked = master.checked; });

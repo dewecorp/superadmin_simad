@@ -20,7 +20,7 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
             <form action="<?= e(url('/updates/' . $release['id'] . '/publish')) ?>" method="post" data-confirm="Publikasikan rilis ini? Instalasi akan dapat mengunduh paket." data-confirm-title="Publikasikan Rilis"><?= csrf_field() ?><button class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Publikasikan</button></form>
             <button type="button" data-modal-open="modal-edit-release" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</button>
         <?php endif; ?>
-        <?php if ($release['status'] === 'published'): ?><button type="button" data-modal-open="modal-deploy-release" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Tandai target</button><?php endif; ?>
+        <?php if ($release['status'] === 'published'): ?><button type="button" data-modal-open="modal-deploy-release" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Atur target paket</button><?php endif; ?>
         <?php if (empty($release['signature'])): ?><form action="<?= e(url('/updates/' . $release['id'] . '/sign')) ?>" method="post" data-confirm="Tandatangani checksum paket dengan kunci Ed25519?" data-confirm-title="Tandatangani Rilis"><?= csrf_field() ?><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100">Tandatangani</button></form><?php endif; ?>
     </div>
     <?php endif; ?>
@@ -56,7 +56,8 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Versi minimum</dt><dd class="text-slate-600"><?= e($release['min_version'] ? 'v' . $release['min_version'] : '—') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Skema DB</dt><dd class="text-slate-600"><?= e($release['db_schema_version'] ?: '—') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">PHP minimum</dt><dd class="text-slate-600"><?= e($release['min_php_version'] ?: '—') ?></dd></div>
-            <div class="flex justify-between gap-3"><dt class="text-slate-400">Paket target</dt><dd class="text-right text-slate-600"><?= !empty($targetCodes) ? e(implode(', ', $targetCodes)) : 'Semua paket' ?></dd></div>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Paket target</dt><dd class="text-right text-slate-600"><?= !empty($targetPackageNames) ? e(implode(', ', $targetPackageNames)) : 'Semua paket' ?></dd></div>
+            <?php if (!empty($release['source_commit'])): ?><div class="flex justify-between gap-3"><dt class="text-slate-400">Commit sumber</dt><dd class="font-mono text-slate-600"><?= e(substr((string) $release['source_commit'], 0, 7)) ?></dd></div><?php endif; ?>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Dibuat</dt><dd class="text-slate-600"><?= e($release['creator_name'] ?: 'Sistem') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Tanggal</dt><dd class="text-slate-600"><?= e(datetime_id($release['created_at'])) ?></dd></div>
         </dl>
@@ -105,15 +106,18 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
 <?php if ($canManage): ?>
 <?= component('modal', [
     'id' => 'modal-deploy-release',
-    'title' => 'Tandai Target Distribusi',
-    'description' => 'Instalasi akan melihat rilis ini saat memeriksa update. Instalasi tetap memverifikasi checksum.',
+    'title' => 'Target Paket Pembaruan',
+    'description' => 'Pilih paket yang berhak menerima rilis ini. Instalasi aktif dengan paket terpilih akan menerima pembaruan saat memeriksa update.',
     'size' => 'max-w-2xl',
     'content' => '<form id="deploy-form" action="' . e(url('/updates/' . $release['id'] . '/deploy')) . '" method="post" class="space-y-3">' . csrf_field()
-        . '<label class="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><input type="checkbox" name="all" value="1" class="rounded border-slate-300"> Semua instalasi aktif</label>'
-        . '<div class="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-100 p-2">'
-        . implode('', array_map(static fn ($installation) => '<label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] text-slate-600 hover:bg-slate-50"><input type="checkbox" name="installation_ids[]" value="' . (int) $installation['id'] . '" class="rounded border-slate-300"> ' . e($installation['name']) . ' <span class="text-slate-400">· ' . e($installation['domain']) . '</span></label>', $installations))
-        . '</div></form>',
-    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="deploy-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Tandai target</button>',
+        . '<label class="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-600"><input type="checkbox" name="all_packages" value="1" ' . (empty($targetPackages) ? 'checked' : '') . ' data-check-all="input[name=\'package_ids[]\']" class="rounded border-slate-300"> Semua paket berhak pembaruan</label>'
+        . (empty($packages)
+            ? '<p class="rounded-xl bg-amber-50 p-3 text-[11px] text-amber-700">Belum ada paket aktif. Tambahkan paket terlebih dahulu.</p>'
+            : '<div class="max-h-64 space-y-1 overflow-y-auto rounded-xl border border-slate-100 p-2">'
+                . implode('', array_map(static fn ($package) => '<label class="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[11px] text-slate-600 hover:bg-slate-50"><input type="checkbox" name="package_ids[]" value="' . (int) $package['id'] . '" ' . (empty($targetPackages) || in_array((int) $package['id'], $targetPackages, true) ? 'checked' : '') . ' class="rounded border-slate-300"> ' . e($package['name']) . ' <span class="text-slate-400">· ' . e($package['code']) . ' · ' . e(ucfirst((string) $package['distribution'])) . '</span></label>', $packages))
+                . '</div>')
+        . '<p class="text-[10px] text-slate-400">Hanya instalasi aktif dengan paket terpilih yang dibuka untuk pembaruan ini. Paket tanpa hak pembaruan (mis. trial atau lifetime) tidak ditampilkan. Instalasi tetap memverifikasi checksum dan tanda tangan.</p></form>',
+    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="deploy-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan target</button>',
 ]) ?>
 
 <?php if ($release['status'] === 'draft'): ?>

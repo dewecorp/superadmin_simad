@@ -1,9 +1,23 @@
-<?php use App\Core\Auth; $canManage = Auth::can('releases.manage'); ?>
+<?php
+use App\Core\Auth;
+
+$canManage = Auth::can('releases.manage');
+$latest = $source['latest'] ?? null;
+$imported = $source['imported'] ?? null;
+$sourceOk = !empty($source['ok']);
+$available = !empty($source['available']) && is_array($latest);
+
+$actions = '<a href="' . e(url('/updates/deployments')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Status distribusi</a>';
+if ($canManage) {
+    $actions .= '<form action="' . e(url('/updates/refresh')) . '" method="post" class="inline">' . csrf_field()
+        . '<button type="submit" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800">'
+        . '<i data-lucide="refresh-cw" class="mr-1.5 inline h-4 w-4"></i>Periksa sumber</button></form>';
+}
+?>
 <?= component('page-header', [
     'title' => 'Rilis & Update',
-    'subtitle' => 'Distribusi rilis pull-based dengan checksum SHA-256. Instalasi tidak ditimpa paksa tanpa verifikasi.',
-    'actions' => '<a href="' . e(url('/updates/deployments')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Status distribusi</a>'
-        . ($canManage ? '<button type="button" data-modal-open="modal-create-release" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="plus" class="mr-1.5 inline h-4 w-4"></i>Rilis baru</button>' : ''),
+    'subtitle' => 'Rilis SIMAD dikenali otomatis dari sumber resmi, diverifikasi checksum SHA-256 dan tanda tangan Ed25519, lalu dibuka untuk pembaruan daring.',
+    'actions' => $actions,
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
@@ -12,6 +26,76 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Target distribusi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['deployments'] ?></p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Distribusi gagal</p><p class="mt-1.5 text-xl font-semibold text-rose-600"><?= (int) $counts['failed'] ?></p></div>
 </div>
+
+<section class="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div class="flex items-start gap-3">
+            <div class="grid h-10 w-10 place-items-center rounded-xl bg-navy-900 text-white"><i data-lucide="radio-tower" class="h-5 w-5"></i></div>
+            <div>
+                <p class="text-sm font-semibold text-slate-900">Sumber Rilis Resmi</p>
+                <p class="text-[11px] text-slate-400">Rilis SIMAD dikenali otomatis. Tidak perlu mengunggah ZIP manual.</p>
+            </div>
+        </div>
+        <?php if (!$sourceOk): ?>
+            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Belum terhubung</span>
+        <?php elseif ($available): ?>
+            <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Rilis baru tersedia</span>
+        <?php else: ?>
+            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">Sudah terbaru</span>
+        <?php endif; ?>
+    </div>
+    <div class="px-5 py-4">
+        <?php if (!$sourceOk): ?>
+            <div class="rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+                <?= e((string) ($source['message'] ?? 'Sumber rilis resmi belum dapat diperiksa.')) ?>
+                <?php if ($canManage): ?><span class="block pt-1 text-amber-700">Klik <strong>Periksa sumber</strong> untuk mencoba lagi.</span><?php endif; ?>
+            </div>
+        <?php else: ?>
+            <div class="grid gap-3 text-xs sm:grid-cols-3">
+                <div class="rounded-xl border border-slate-100 p-3">
+                    <p class="text-[10px] uppercase tracking-wide text-slate-400">Versi sumber</p>
+                    <p class="mt-1 font-mono text-sm font-semibold text-slate-800">v<?= e((string) ($latest['version'] ?? '—')) ?></p>
+                </div>
+                <div class="rounded-xl border border-slate-100 p-3">
+                    <p class="text-[10px] uppercase tracking-wide text-slate-400">Commit</p>
+                    <p class="mt-1 font-mono text-sm font-semibold text-slate-800"><?= e((string) ($latest['short'] ?? '—')) ?></p>
+                </div>
+                <div class="rounded-xl border border-slate-100 p-3">
+                    <p class="text-[10px] uppercase tracking-wide text-slate-400">Waktu rilis</p>
+                    <p class="mt-1 text-sm font-semibold text-slate-800"><?= e($latest && !empty($latest['date']) ? datetime_id($latest['date']) : '—') ?></p>
+                </div>
+            </div>
+
+            <?php if ($latest && !empty($latest['message'])): ?>
+                <div class="mt-3 rounded-xl bg-slate-50 p-3">
+                    <p class="text-[10px] uppercase tracking-wide text-slate-400">Catatan sumber</p>
+                    <p class="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600"><?= e((string) $latest['message']) ?></p>
+                </div>
+            <?php endif; ?>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+                <?php if ($imported): ?>
+                    <a href="<?= e(url('/updates/' . (int) $imported['id'])) ?>" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+                        Lihat rilis v<?= e((string) $imported['version']) ?>
+                    </a>
+                    <span class="text-[11px] text-slate-400">Rilis ini sudah diterbitkan dan dapat diperiksa SIMAD melalui API.</span>
+                <?php elseif ($available): ?>
+                    <?php if ($canManage): ?>
+                        <form action="<?= e(url('/updates/import')) ?>" method="post" data-confirm="Terbitkan rilis v<?= e((string) $latest['version']) ?> dan buka pembaruan untuk instalasi aktif? Paket akan diunduh, dihitung checksum, dan ditandatangani." data-confirm-title="Terbitkan Rilis">
+                            <?= csrf_field() ?>
+                            <input type="hidden" name="sha" value="<?= e((string) $latest['sha']) ?>">
+                            <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
+                                <i data-lucide="cloud-download" class="mr-1.5 inline h-4 w-4"></i>Terbitkan &amp; Buka Pembaruan
+                            </button>
+                        </form>
+                    <?php else: ?>
+                        <span class="text-[11px] text-slate-500">Rilis baru tersedia. Hubungi pemilik sistem untuk menerbitkannya.</span>
+                    <?php endif; ?>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
 
 <form action="<?= e(url('/updates')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card md:grid-cols-12">
     <div class="relative md:col-span-5"><i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i><input type="search" name="q" value="<?= e($q) ?>" placeholder="Versi atau nama rilis..." class="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-xs"></div>
@@ -23,7 +107,7 @@
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
     <div class="border-b border-slate-100 px-4 py-3"><p class="text-xs font-medium text-slate-600"><?= number_format($meta['total'], 0, ',', '.') ?> rilis</p></div>
     <?php if (empty($releases)): ?>
-        <?= component('empty-state', ['icon' => 'rocket', 'title' => 'Belum ada rilis', 'message' => 'Unggah paket rilis ZIP. Checksum dihitung otomatis sebelum publikasi.']) ?>
+        <?= component('empty-state', ['icon' => 'rocket', 'title' => 'Belum ada rilis', 'message' => 'Klik Periksa sumber. Rilis SIMAD akan dikenali otomatis, diverifikasi, lalu dibuka untuk pembaruan daring.']) ?>
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
@@ -31,7 +115,11 @@
             <tbody class="divide-y divide-slate-50">
                 <?php foreach ($releases as $release): ?>
                 <tr class="hover:bg-slate-50/60">
-                    <td class="px-4 py-3"><a href="<?= e(url('/updates/' . $release['id'])) ?>" class="font-mono text-xs font-medium text-slate-800 hover:text-navy-700">v<?= e($release['version']) ?></a><?php if ($release['is_mandatory']): ?><span class="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-600">WAJIB</span><?php endif; ?></td>
+                    <td class="px-4 py-3">
+                        <a href="<?= e(url('/updates/' . $release['id'])) ?>" class="font-mono text-xs font-medium text-slate-800 hover:text-navy-700">v<?= e($release['version']) ?></a>
+                        <?php if (!empty($release['source_commit'])): ?><span class="ml-1 font-mono text-[10px] text-slate-400" title="Commit sumber"><?= e(substr((string) $release['source_commit'], 0, 7)) ?></span><?php endif; ?>
+                        <?php if ($release['is_mandatory']): ?><span class="ml-1 rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-semibold text-rose-600">WAJIB</span><?php endif; ?>
+                    </td>
                     <td class="px-4 py-3"><p class="max-w-[220px] truncate text-slate-700"><?= e($release['name']) ?></p><p class="text-[10px] text-slate-400"><?= e($release['creator_name'] ?: 'Sistem') ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= e(ucfirst($release['channel'])) ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($release['release_date'] ? date_id($release['release_date']) : '—') ?></td>
@@ -47,30 +135,3 @@
     <?= App\Core\Pagination::links($meta) ?>
     <?php endif; ?>
 </div>
-
-<?php if ($canManage): ?>
-<?= component('modal', [
-    'id' => 'modal-create-release',
-    'title' => 'Rilis Baru',
-    'description' => 'Unggah paket ZIP. Checksum SHA-256 dihitung saat unggah dan diverifikasi instalasi saat mengunduh.',
-    'size' => 'max-w-3xl',
-    'content' => '<form id="release-form" action="' . e(url('/updates')) . '" method="post" enctype="multipart/form-data" class="space-y-4">' . csrf_field()
-        . '<div class="grid gap-4 sm:grid-cols-3"><div><label for="rel-version" class="mb-1.5 block text-xs font-medium text-slate-700">Versi <span class="text-rose-500">*</span></label><input id="rel-version" name="version" required maxlength="30" placeholder="1.2.0" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div class="sm:col-span-2"><label for="rel-name" class="mb-1.5 block text-xs font-medium text-slate-700">Nama rilis <span class="text-rose-500">*</span></label><input id="rel-name" name="name" required maxlength="150" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div></div>'
-        . '<div class="grid gap-4 sm:grid-cols-3"><div><label for="rel-channel" class="mb-1.5 block text-xs font-medium text-slate-700">Channel</label><select id="rel-channel" name="channel" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="stable">Stable</option><option value="beta">Beta</option><option value="security">Security</option></select></div>'
-        . '<div><label for="rel-date" class="mb-1.5 block text-xs font-medium text-slate-700">Tanggal rilis</label><input id="rel-date" name="release_date" type="date" value="' . date('Y-m-d') . '" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="rel-min" class="mb-1.5 block text-xs font-medium text-slate-700">Versi minimum</label><input id="rel-min" name="min_version" maxlength="30" placeholder="1.0.0" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div></div>'
-        . '<div class="grid gap-4 sm:grid-cols-3"><div><label for="rel-schema" class="mb-1.5 block text-xs font-medium text-slate-700">Versi skema DB</label><input id="rel-schema" name="db_schema_version" maxlength="30" placeholder="005" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="rel-php" class="mb-1.5 block text-xs font-medium text-slate-700">PHP minimum</label><input id="rel-php" name="min_php_version" maxlength="30" placeholder="8.1" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>'
-        . '<div><label for="rel-targets" class="mb-1.5 block text-xs font-medium text-slate-700">Kode paket target</label><input id="rel-targets" name="target_package_codes" placeholder="starter, pro (kosong = semua)" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div></div>'
-        . '<div><label for="rel-deps" class="mb-1.5 block text-xs font-medium text-slate-700">Dependensi (JSON)</label><input id="rel-deps" name="dependencies" placeholder="[{&quot;extension&quot;:&quot;zip&quot;}]" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><span class="mt-1 block text-[10px] text-slate-400">Opsional. Diperiksa update client sebelum memasang.</span></div>'
-        . '<div><label for="rel-package" class="mb-1.5 block text-xs font-medium text-slate-700">Paket ZIP <span class="text-rose-500">*</span></label><input id="rel-package" name="package" type="file" required accept="application/zip,application/x-zip-compressed,application/octet-stream" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-xs"><span class="mt-1 block text-[10px] text-slate-400" data-file-name>Belum ada file · maks 200 MB</span></div>'
-        . '<div><label for="rel-changelog" class="mb-1.5 block text-xs font-medium text-slate-700">Changelog</label><textarea id="rel-changelog" name="changelog" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div>'
-        . '<div class="grid gap-4 sm:grid-cols-2"><div><label for="rel-bugs" class="mb-1.5 block text-xs font-medium text-slate-700">Perbaikan bug</label><textarea id="rel-bugs" name="bug_fixes" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div>'
-        . '<div><label for="rel-features" class="mb-1.5 block text-xs font-medium text-slate-700">Fitur baru</label><textarea id="rel-features" name="new_features" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea></div></div>'
-        . '<div><label for="rel-db" class="mb-1.5 block text-xs font-medium text-slate-700">Perubahan database / migrasi</label><textarea id="rel-db" name="database_changes" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" placeholder="Deskripsikan migrasi dan rollback"></textarea></div>'
-        . '<label class="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" name="is_mandatory" value="1" class="rounded border-slate-300"> Rilis wajib (keamanan / perbaikan kritis)</label>'
-        . '<p class="rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">Rilis tersimpan sebagai draf. Publikasikan hanya setelah paket dan checksum diverifikasi.</p></form>',
-    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="release-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan rilis</button>',
-]) ?>
-<?php endif; ?>
