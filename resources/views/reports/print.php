@@ -1,5 +1,8 @@
 <?php
+use App\Core\BrandingLogo;
+
 $business = (string) setting('business_name', config('app.name'));
+$logo = BrandingLogo::displayUrl();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -24,6 +27,9 @@ $business = (string) setting('business_name', config('app.name'));
         th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 7px 6px; }
         td { padding: 8px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
         .right { text-align: right; }
+        .brand { display: flex; align-items: center; gap: 12px; }
+        .logo { width: 40px; height: 40px; border-radius: 11px; overflow: hidden; border: 1px solid #e2e8f0; background: #fff; }
+        .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
         .badge { display: inline-block; border-radius: 999px; background: #f1f5f9; padding: 3px 8px; font-size: 9px; }
         .actions { max-width: 900px; margin: 0 auto; display: flex; justify-content: flex-end; gap: 8px; }
         button { border: 0; border-radius: 10px; padding: 10px 16px; font-size: 12px; font-weight: 600; cursor: pointer; }
@@ -39,9 +45,12 @@ $business = (string) setting('business_name', config('app.name'));
 </div>
 <div class="sheet">
     <div class="row">
-        <div>
-            <h1><?= e($business) ?></h1>
-            <p class="muted" style="margin:4px 0 0">Laporan bisnis SIMAD</p>
+        <div class="brand">
+            <div class="logo"><img src="<?= e($logo) ?>" alt="Logo <?= e($business) ?>"></div>
+            <div>
+                <h1><?= e($business) ?></h1>
+                <p class="muted" style="margin:4px 0 0">Laporan bisnis SIMAD</p>
+            </div>
         </div>
         <div class="right">
             <p class="muted" style="margin:0">Periode</p>

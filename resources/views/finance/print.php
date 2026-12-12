@@ -1,9 +1,12 @@
 <?php
+use App\Core\BrandingLogo;
+
 $paid = array_sum(array_map(static fn ($payment) => (float) $payment['amount'], $payments));
 $business = (string) setting('business_name', config('app.name'));
 $address = (string) setting('business_address', '');
 $phone = (string) setting('business_phone', '');
 $email = (string) setting('business_email', '');
+$logo = BrandingLogo::displayUrl();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -20,7 +23,8 @@ $email = (string) setting('business_email', '');
         h1 { font-size: 22px; margin: 0; letter-spacing: -.02em; }
         h2 { font-size: 13px; margin: 0 0 6px; }
         .brand { display: flex; align-items: center; gap: 12px; }
-        .logo { width: 44px; height: 44px; border-radius: 12px; background: #0b2b4e; color: #fff; display: grid; place-items: center; font-weight: 700; }
+        .logo { width: 52px; height: 52px; border-radius: 13px; overflow: hidden; display: grid; place-items: center; background: #fff; border: 1px solid #e2e8f0; }
+        .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
         table { width: 100%; border-collapse: collapse; margin-top: 24px; }
         th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 8px 6px; }
         td { padding: 10px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
@@ -45,7 +49,7 @@ $email = (string) setting('business_email', '');
 <div class="sheet">
     <div class="row">
         <div class="brand">
-            <div class="logo">SB</div>
+            <div class="logo"><img src="<?= e($logo) ?>" alt="Logo <?= e($business) ?>"></div>
             <div>
                 <h1><?= e($business) ?></h1>
                 <p class="muted" style="margin:4px 0 0"><?= e($address) ?><?= $phone ? ' · ' . e($phone) : '' ?><?= $email ? ' · ' . e($email) : '' ?></p>
