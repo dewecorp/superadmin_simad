@@ -1,4 +1,5 @@
 <?php
+use App\Core\AdminAvatar;
 use App\Core\Auth;
 use App\Core\BrandingLogo;
 use App\Core\Settings;
@@ -13,6 +14,7 @@ $isActive = static function (array $prefixes): bool {
 $active = static fn (array $prefixes): string => $isActive($prefixes) ? 'bg-white/15 text-white shadow-sm ring-1 ring-inset ring-white/10 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-emerald-300' : 'text-slate-300 hover:bg-white/[0.08] hover:text-white';
 $icon = static fn (string $name): string => '<i data-lucide="' . e($name) . '" class="h-[18px] w-[18px] shrink-0"></i>';
 $businessLogo = BrandingLogo::displayUrl();
+$sidebarAvatar = AdminAvatar::url($admin ?? null);
 $appName = (string) Settings::get('business_name', config('app.name'));
 $groups = [
     [
@@ -109,7 +111,7 @@ $groups = [
             <span class="sr-only">Ciutkan sidebar</span>
         </button>
         <div class="mt-2 flex items-center gap-3 rounded-xl bg-white/5 p-3 sidebar-profile">
-            <div class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent-500/20 text-xs font-semibold text-accent-100"><?= e(initials($admin['name'] ?? 'A')) ?></div>
+            <div class="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-accent-500/20 text-xs font-semibold text-accent-100 ring-1 ring-white/10"><?php if ($sidebarAvatar): ?><img src="<?= e($sidebarAvatar) ?>" alt="Foto <?= e($admin['name'] ?? '') ?>" class="h-full w-full object-cover"><?php else: ?><?= e(initials($admin['name'] ?? 'A')) ?><?php endif; ?></div>
             <div class="min-w-0 sidebar-label">
                 <p class="truncate text-xs font-semibold text-white"><?= e($admin['name'] ?? '') ?></p>
                 <p class="truncate text-[11px] text-slate-400"><?= e($admin['email'] ?? '') ?></p>
