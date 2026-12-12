@@ -180,7 +180,7 @@ final class SettingController extends Controller
         if ($count === 0) {
             flash('warning', 'Tidak Ada Sinkronisasi Baru', 'Instalasi belum teraktivasi, nonaktif, atau baru saja diminta sinkronisasi. Tunggu jeda minimal sesuai pengaturan.');
         } else {
-            flash('success', 'Sinkronisasi Diminta', $count . ' instalasi akan mengirim manifest pada permintaan konfigurasi berikutnya.');
+            flash('info', 'Sinkronisasi Diminta', $count . ' instalasi akan mengirim manifest pada permintaan konfigurasi berikutnya.');
         }
         redirect('/settings/sync');
     }

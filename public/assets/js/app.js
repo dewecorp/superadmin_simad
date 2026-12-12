@@ -263,9 +263,10 @@
         }
         flashes.forEach((flash, index) => {
             const iconMap = { success: 'success', error: 'error', warning: 'warning', info: 'info' };
-            // Success/info notifications close themselves. Update-related
-            // success messages (sticky) stay visible until dismissed.
-            const autoClose = flash.sticky !== true && (flash.type === 'success' || flash.type === 'info');
+            // Hanya notifikasi sukses yang menutup otomatis. Notifikasi info,
+            // peringatan, dan error ditutup manual. Sukses pembaruan sistem
+            // (sticky) juga tetap terbuka sampai pengguna menutupnya.
+            const autoClose = flash.type === 'success' && flash.sticky !== true;
             setTimeout(() => {
                 Swal.fire({
                     icon: iconMap[flash.type] || 'info',

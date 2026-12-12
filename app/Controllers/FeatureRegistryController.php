@@ -165,7 +165,7 @@ final class FeatureRegistryController extends Controller
         $this->authorize('catalog.sync');
         $count = FeatureRegistryService::requestSync();
         $this->audit('feature.sync.requested', 'installation', null, 'Permintaan sinkronisasi manifest fitur dikirim ke ' . $count . ' instalasi.');
-        flash('success', 'Sinkronisasi Diminta', $count > 0
+        flash('info', 'Sinkronisasi Diminta', $count > 0
             ? 'Instalasi aktif akan mengirim manifest pada permintaan konfigurasi berikutnya.'
             : 'Belum ada instalasi aktif yang perlu disinkronkan, atau jeda minimal permintaan belum lewat.');
         redirect('/feature-registry');
