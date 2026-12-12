@@ -44,7 +44,7 @@ $packages = $packages ?? [];
         </div>
         <div>
             <label for="<?= e($formId) ?>-min" class="mb-1.5 block text-xs font-medium text-slate-700">Minimum belanja</label>
-            <input id="<?= e($formId) ?>-min" name="min_amount" type="number" min="0" step="1" value="<?= e((string) ($promo['min_amount'] ?? 0)) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <input id="<?= e($formId) ?>-min" name="min_amount" type="text" inputmode="numeric" data-money value="<?= e((string) ($promo['min_amount'] ?? 0)) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
         </div>
         <div>
             <label for="<?= e($formId) ?>-package" class="mb-1.5 block text-xs font-medium text-slate-700">Paket</label>

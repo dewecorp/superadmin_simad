@@ -39,8 +39,8 @@
                     <td class="px-4 py-3"><?= badge($subscription['status']) ?></td>
                     <td class="px-4 py-3">
                         <div class="flex items-center justify-end gap-1">
-                            <?php if ($canManage && $subscription['status'] !== 'stopped'): ?>
-                                <button type="button" data-modal-open="modal-renew-<?= (int) $subscription['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-700" title="Perpanjang"><i data-lucide="calendar-plus" class="h-4 w-4"></i></button>
+                            <?php if ($canManage && $subscription['status'] !== 'stopped'): $isPerpetualSub = ($subscription['billing_model'] ?? '') === 'perpetual'; ?>
+                                <?php if (!$isPerpetualSub): ?><button type="button" data-modal-open="modal-renew-<?= (int) $subscription['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-700" title="Perpanjang"><i data-lucide="calendar-plus" class="h-4 w-4"></i></button><?php endif; ?>
                                 <button type="button" data-modal-open="modal-change-<?= (int) $subscription['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-sky-50 hover:text-sky-700" title="Ubah paket"><i data-lucide="arrow-left-right" class="h-4 w-4"></i></button>
                                 <button type="button" data-modal-open="modal-stop-<?= (int) $subscription['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Hentikan"><i data-lucide="circle-stop" class="h-4 w-4"></i></button>
                             <?php endif; ?>

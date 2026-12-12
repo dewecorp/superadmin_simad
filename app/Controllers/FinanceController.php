@@ -33,7 +33,7 @@ final class FinanceController extends Controller
             $where[] = 'i.status = ?';
             $params[] = $status;
         }
-        if (in_array($type, ['new', 'renewal', 'custom'], true)) {
+        if (in_array($type, ['new', 'renewal', 'perpetual', 'custom', 'update_upgrade'], true)) {
             $where[] = 'i.invoice_type = ?';
             $params[] = $type;
         }

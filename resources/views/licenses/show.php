@@ -176,7 +176,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
                 </div>
                 <div>
                     <label for="lic-upgrade-amount" class="mb-1.5 block text-xs font-medium text-slate-700">Harga (opsional)</label>
-                    <input id="lic-upgrade-amount" name="amount" type="number" min="0" step="1" placeholder="Mengikuti paket" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    <input id="lic-upgrade-amount" name="amount" type="text" inputmode="numeric" data-money placeholder="Mengikuti paket" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
                 </div>
             </div>
             <input type="hidden" name="notes" value="Upgrade perpetual dari halaman lisensi.">

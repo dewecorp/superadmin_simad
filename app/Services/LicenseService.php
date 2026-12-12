@@ -138,7 +138,9 @@ final class LicenseService
             if (!in_array($requestedType, self::TYPES, true)) {
                 $requestedType = (int) ($package['is_internal'] ?? 0) === 1
                     ? 'internal'
-                    : ((int) ($package['is_trial'] ?? 0) === 1 ? 'trial' : 'subscription');
+                    : ((int) ($package['is_trial'] ?? 0) === 1
+                        ? 'trial'
+                        : (($package['sale_model'] ?? 'subscription') === 'perpetual' ? 'perpetual' : 'subscription'));
             }
             if ($requestedType === 'internal' && (int) ($package['is_internal'] ?? 0) !== 1) {
                 throw new \RuntimeException('Tipe lisensi internal hanya untuk paket internal.');
@@ -151,7 +153,12 @@ final class LicenseService
                 ? self::PERPETUAL_END
                 : ($data['ends_at'] ?: date('Y-m-d', strtotime($startsAt . ' +' . ((int) $package['duration_days'] - 1) . ' days')));
             if ($endsAt < $startsAt) throw new \RuntimeException('Tanggal berakhir tidak boleh sebelum tanggal mulai.');
-            $entitlement = (string) ($data['update_entitlement'] ?? 'included');
+            $entitlement = (string) ($data['update_entitlement'] ?? '');
+            if (!in_array($entitlement, self::UPDATE_ENTITLEMENTS, true)) {
+                $entitlement = $requestedType === 'perpetual'
+                    ? (string) ($package['perpetual_update_entitlement'] ?? 'included')
+                    : 'included';
+            }
             if (!in_array($entitlement, self::UPDATE_ENTITLEMENTS, true)) {
                 $entitlement = 'included';
             }

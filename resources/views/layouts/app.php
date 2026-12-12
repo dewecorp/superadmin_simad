@@ -82,7 +82,7 @@ if ($admin) {
 
 <div id="mobile-sidebar-backdrop" class="fixed inset-0 z-30 hidden bg-slate-900/40 backdrop-blur-sm lg:hidden"></div>
 
-<script src="<?= e(asset('js/app.js')) ?>"></script>
+<script src="<?= e(asset('js/app.js')) ?>?v=20260412b"></script>
 <?php if (!empty($pageScripts)): foreach ($pageScripts as $script): ?>
 <script src="<?= e($script) ?>"></script>
 <?php endforeach; endif; ?>

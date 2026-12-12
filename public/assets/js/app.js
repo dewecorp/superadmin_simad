@@ -230,9 +230,53 @@
         });
     }
 
+    function moneyDigits(value) {
+        let raw = String(value ?? '').trim();
+        if (raw === '') return '';
+        // Normalize DB decimal values like 1500000.00 (DECIMAL(15,2) from MySQL).
+        // Do NOT treat Indonesian thousand grouping like "500.000" as decimal.
+        if (/^\d+\.\d{2}$/.test(raw)) {
+            return raw.slice(0, -3);
+        }
+        if (/^\d+\.0+$/.test(raw)) {
+            return raw.replace(/\.0+$/, '');
+        }
+        // Indonesian formatted number (dots as thousand separators) or plain digits.
+        return raw.replace(/[^\d]/g, '');
+    }
+
+    function formatMoneyInput(input) {
+        const raw = moneyDigits(input.value);
+        input.value = raw === '' ? '' : new Intl.NumberFormat('id-ID').format(Number(raw));
+        input.dataset.rawValue = raw;
+    }
+
+    function initMoneyInputs(root) {
+        $$('[data-money]', root || document).forEach((input) => {
+            if (input.dataset.moneyBound === '1') return;
+            input.dataset.moneyBound = '1';
+            input.addEventListener('input', () => formatMoneyInput(input));
+            input.addEventListener('blur', () => formatMoneyInput(input));
+            formatMoneyInput(input);
+            const form = input.closest('form');
+            if (form && form.dataset.moneySubmitBound !== '1') {
+                form.dataset.moneySubmitBound = '1';
+                form.addEventListener('submit', () => {
+                    $$('[data-money]', form).forEach((field) => {
+                        field.value = moneyDigits(field.value);
+                    });
+                });
+            }
+        });
+    }
+
     window.SBM = {
         modal: (id) => openModal(document.getElementById(id)),
         closeModal: (id) => closeModal(document.getElementById(id)),
         money: (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(value) || 0),
+        formatMoneyInput,
+        initMoneyInputs,
     };
+
+    initMoneyInputs();
 })();

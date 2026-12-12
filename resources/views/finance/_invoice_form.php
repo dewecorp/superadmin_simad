@@ -21,12 +21,12 @@
             <div class="grid gap-2 rounded-xl border border-slate-100 p-3 sm:grid-cols-12" data-item="1">
                 <div class="sm:col-span-6"><input name="descriptions[]" placeholder="Deskripsi item" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>
                 <div class="sm:col-span-2"><input name="quantities[]" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>
-                <div class="sm:col-span-3"><input name="unit_prices[]" type="number" min="0" step="1" placeholder="Harga satuan" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>
+                <div class="sm:col-span-3"><input name="unit_prices[]" type="text" inputmode="numeric" data-money placeholder="Harga satuan" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>
                 <div class="sm:col-span-1"><button type="button" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-xs text-rose-600" data-remove-item>Hapus</button></div>
             </div>
         </div>
         <div class="mt-2 grid gap-2 sm:grid-cols-2">
-            <div><label for="inv-discount" class="mb-1.5 block text-xs font-medium text-slate-700">Diskon manual</label><input id="inv-discount" name="discount_amount" type="number" min="0" step="1" value="0" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
+            <div><label for="inv-discount" class="mb-1.5 block text-xs font-medium text-slate-700">Diskon manual</label><input id="inv-discount" name="discount_amount" type="text" inputmode="numeric" data-money value="0" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
             <div><label for="inv-notes" class="mb-1.5 block text-xs font-medium text-slate-700">Catatan</label><input id="inv-notes" name="notes" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
         </div>
     </div>

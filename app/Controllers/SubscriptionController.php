@@ -241,6 +241,10 @@ final class SubscriptionController extends Controller
             flash('error', 'Langganan Dihentikan', 'Langganan yang dihentikan tidak dapat diperpanjang.');
             redirect('/subscriptions');
         }
+        if (($subscription['billing_model'] ?? '') === 'perpetual') {
+            flash('error', 'Lisensi Lifetime', 'Lisensi jual putus (lifetime) tidak perlu diperpanjang.');
+            redirect('/subscriptions');
+        }
         $isInternal = (int) ($subscription['is_internal'] ?? 0) === 1;
         $price = (float) (($subscription['promo_price'] > 0 && $subscription['promo_price'] < $subscription['regular_price']) ? $subscription['promo_price'] : $subscription['regular_price']);
         if (!$isInternal && $price <= 0) {

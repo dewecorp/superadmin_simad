@@ -43,10 +43,14 @@ final class InvoiceService
             'created_at' => date('Y-m-d H:i:s'),
             'updated_at' => date('Y-m-d H:i:s'),
         ]);
+        $isPerpetual = $type === 'perpetual';
+        $description = $isPerpetual
+            ? 'Lisensi jual putus (lifetime) ' . $subscription['package_name'] . ' (sekali bayar)'
+            : (($type === 'renewal' ? 'Perpanjangan ' : 'Langganan ') . $subscription['package_name'] . ' (' . $periodStart . ' s/d ' . $periodEnd . ')');
         Database::insert('invoice_items', [
             'invoice_id' => $invoiceId,
             'package_id' => (int) $subscription['package_id'],
-            'description' => ($type === 'renewal' ? 'Perpanjangan ' : 'Langganan ') . $subscription['package_name'] . ' (' . $periodStart . ' s/d ' . $periodEnd . ')',
+            'description' => $description,
             'quantity' => 1,
             'unit_price' => $amount,
             'amount' => $amount,
@@ -239,12 +243,29 @@ final class InvoiceService
         if (!$invoice['subscription_id'] || !$invoice['period_start'] || !$invoice['period_end']) {
             return;
         }
-        $subscription = Database::fetch('SELECT * FROM subscriptions WHERE id = ? AND deleted_at IS NULL', [(int) $invoice['subscription_id']]);
+        $subscription = Database::fetch(
+            'SELECT s.*, p.perpetual_update_entitlement, p.sale_model
+             FROM subscriptions s LEFT JOIN packages p ON p.id = s.package_id
+             WHERE s.id = ? AND s.deleted_at IS NULL',
+            [(int) $invoice['subscription_id']]
+        );
         if (!$subscription || $subscription['status'] === 'stopped') {
             return;
         }
         $now = date('Y-m-d H:i:s');
-        if ($invoice['invoice_type'] === 'new') {
+        $isPerpetual = ($invoice['invoice_type'] ?? '') === 'perpetual'
+            || ($subscription['billing_model'] ?? '') === 'perpetual'
+            || ($subscription['sale_model'] ?? '') === 'perpetual';
+
+        if ($isPerpetual) {
+            Database::update('subscriptions', [
+                'starts_at' => $invoice['period_start'],
+                'ends_at' => LicenseService::PERPETUAL_END,
+                'status' => 'active',
+                'billing_model' => 'perpetual',
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $subscription['id']]);
+        } elseif ($invoice['invoice_type'] === 'new') {
             Database::update('subscriptions', [
                 'starts_at' => $invoice['period_start'],
                 'ends_at' => $invoice['period_end'],
@@ -263,15 +284,50 @@ final class InvoiceService
         if ($subscription['license_id']) {
             $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [(int) $subscription['license_id']]);
             if ($license && !in_array($license['status'], ['cancelled'], true)) {
-                $newLicenseStatus = in_array($license['status'], ['suspended'], true)
-                    ? 'suspended'
-                    : ($license['activated_at'] ? LicenseService::effectiveStatus(array_merge($license, ['ends_at' => $invoice['period_end']])) : 'pending');
-                Database::update('licenses', [
-                    'starts_at' => $invoice['invoice_type'] === 'new' ? $invoice['period_start'] : $license['starts_at'],
-                    'ends_at' => $invoice['invoice_type'] === 'new' ? $invoice['period_end'] : max((string) $license['ends_at'], (string) $invoice['period_end']),
-                    'status' => $newLicenseStatus,
-                    'updated_at' => $now,
-                ], 'id = ?', [(int) $license['id']]);
+                if ($isPerpetual) {
+                    $entitlement = (string) ($subscription['perpetual_update_entitlement'] ?? LicenseService::updateEntitlement($license));
+                    if (!in_array($entitlement, LicenseService::UPDATE_ENTITLEMENTS, true)) {
+                        $entitlement = 'included';
+                    }
+                    $newLicenseStatus = in_array($license['status'], ['suspended'], true)
+                        ? 'suspended'
+                        : ($license['activated_at'] ? 'active' : 'pending');
+                    Database::update('licenses', [
+                        'license_type' => 'perpetual',
+                        'update_entitlement' => $entitlement,
+                        'starts_at' => $invoice['period_start'] ?: $license['starts_at'],
+                        'ends_at' => LicenseService::PERPETUAL_END,
+                        'status' => $newLicenseStatus,
+                        'update_entitlement_updated_at' => $now,
+                        'updated_at' => $now,
+                    ], 'id = ?', [(int) $license['id']]);
+                    Database::insert('update_entitlement_histories', [
+                        'license_id' => (int) $license['id'],
+                        'old_entitlement' => LicenseService::updateEntitlement($license),
+                        'new_entitlement' => $entitlement,
+                        'source' => 'perpetual_sale',
+                        'notes' => 'Lisensi jual putus diaktifkan setelah pembayaran diverifikasi.',
+                        'admin_id' => Auth::id(),
+                        'created_at' => $now,
+                    ]);
+                    if ($license['activated_at']) {
+                        try {
+                            LicenseService::issuePerpetualToken((int) $license['id'], Auth::id());
+                        } catch (\Throwable $e) {
+                            error_log('Perpetual token issue after sale payment failed: ' . $e->getMessage());
+                        }
+                    }
+                } else {
+                    $newLicenseStatus = in_array($license['status'], ['suspended'], true)
+                        ? 'suspended'
+                        : ($license['activated_at'] ? LicenseService::effectiveStatus(array_merge($license, ['ends_at' => $invoice['period_end']])) : 'pending');
+                    Database::update('licenses', [
+                        'starts_at' => $invoice['invoice_type'] === 'new' ? $invoice['period_start'] : $license['starts_at'],
+                        'ends_at' => $invoice['invoice_type'] === 'new' ? $invoice['period_end'] : max((string) $license['ends_at'], (string) $invoice['period_end']),
+                        'status' => $newLicenseStatus,
+                        'updated_at' => $now,
+                    ], 'id = ?', [(int) $license['id']]);
+                }
             }
         }
 
@@ -282,9 +338,11 @@ final class InvoiceService
             'from_package_id' => (int) $subscription['package_id'],
             'to_package_id' => (int) $subscription['package_id'],
             'old_ends_at' => $subscription['ends_at'],
-            'new_ends_at' => $invoice['period_end'],
+            'new_ends_at' => $isPerpetual ? LicenseService::PERPETUAL_END : $invoice['period_end'],
             'amount' => $amount,
-            'notes' => 'Hak langganan diterapkan setelah pembayaran diverifikasi.',
+            'notes' => $isPerpetual
+                ? 'Pembayaran jual putus diverifikasi. Lisensi berlaku selamanya (lifetime).'
+                : 'Hak langganan diterapkan setelah pembayaran diverifikasi.',
             'admin_id' => Auth::id(),
             'created_at' => $now,
         ]);

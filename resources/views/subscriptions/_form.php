@@ -18,8 +18,12 @@ $licenses = $licenses ?? [];
             <label for="sub-package" class="mb-1.5 block text-xs font-medium text-slate-700">Paket <span class="text-rose-500">*</span></label>
             <select id="sub-package" name="package_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
                 <option value="">Pilih paket</option>
-                <?php foreach ($packages as $package): ?><option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= (int) $package['duration_days'] ?> hari · <?= money($package['regular_price']) ?></option><?php endforeach; ?>
+                <?php foreach ($packages as $package): ?>
+                    <?php $isPerpetual = ($package['sale_model'] ?? 'subscription') === 'perpetual'; ?>
+                    <option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= $isPerpetual ? 'Jual putus ' . money($package['perpetual_price']) : ((int) $package['duration_days'] . ' hari · ' . money($package['regular_price'])) ?></option>
+                <?php endforeach; ?>
             </select>
+            <p class="mt-1 text-[10px] text-slate-400">Paket jual putus memakai harga sekali bayar dan lisensi wajib dipilih.</p>
         </div>
         <div>
             <label for="sub-license" class="mb-1.5 block text-xs font-medium text-slate-700">Lisensi (opsional)</label>
@@ -44,5 +48,5 @@ $licenses = $licenses ?? [];
         <label for="sub-notes" class="mb-1.5 block text-xs font-medium text-slate-700">Catatan</label>
         <textarea id="sub-notes" name="notes" rows="2" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></textarea>
     </div>
-    <p class="rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">Langganan baru dibuat sebagai draf dan invoice awal diterbitkan. Hak layanan aktif hanya setelah pembayaran diverifikasi finance.</p>
+    <p class="rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">Tagihan dibuat sebagai draf. Langganan berkala aktif setelah pembayaran diverifikasi; paket jual putus mengaktifkan lisensi lifetime setelah pembayaran diverifikasi.</p>
 </form>

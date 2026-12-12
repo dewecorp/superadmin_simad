@@ -34,7 +34,7 @@
                 <tr class="hover:bg-slate-50/60">
                     <td class="px-4 py-3"><a href="<?= e(url('/finance/invoices/' . $invoice['id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($invoice['invoice_number']) ?></a><p class="text-[10px] text-slate-400"><?= $invoice['subscription_id'] ? 'Langganan' : 'Manual' ?><?= $invoice['period_start'] ? ' · ' . e(date_id($invoice['period_start'])) . '–' . e(date_id($invoice['period_end'])) : '' ?></p></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $invoice['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($invoice['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($invoice['customer_number']) ?></p></td>
-                    <td class="px-4 py-3 text-slate-500"><?= $invoice['invoice_type'] === 'renewal' ? 'Perpanjangan' : ($invoice['invoice_type'] === 'new' ? 'Baru' : 'Manual') ?></td>
+                    <td class="px-4 py-3 text-slate-500"><?= match($invoice['invoice_type'] ?? 'custom') { 'renewal' => 'Perpanjangan', 'new' => 'Baru', 'perpetual' => 'Jual Putus', 'update_upgrade' => 'Upgrade Update', default => 'Manual' } ?></td>
                     <td class="px-4 py-3"><p class="text-slate-600"><?= e(date_id($invoice['issue_date'])) ?></p><p class="text-[10px] <?= $invoice['status'] !== 'paid' && $invoice['due_date'] < date('Y-m-d') ? 'text-rose-600' : 'text-slate-400' ?>">JT <?= e(date_id($invoice['due_date'])) ?></p></td>
                     <td class="px-4 py-3 font-medium text-slate-700"><?= money($invoice['total_amount']) ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= money($invoice['paid_amount']) ?></td>
@@ -69,7 +69,7 @@
         wrapper.dataset.item = '1';
         wrapper.innerHTML = '<div class="sm:col-span-6"><input name="descriptions[]" placeholder="Deskripsi item" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
             + '<div class="sm:col-span-2"><input name="quantities[]" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
-            + '<div class="sm:col-span-3"><input name="unit_prices[]" type="number" min="0" step="1" placeholder="Harga satuan" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
+            + '<div class="sm:col-span-3"><input name="unit_prices[]" type="text" inputmode="numeric" data-money placeholder="Harga satuan" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
             + '<div class="sm:col-span-1"><button type="button" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-xs text-rose-600" data-remove-item>Hapus</button></div>';
         return wrapper;
     }

@@ -17,7 +17,7 @@ final class PackageConfigService
     public static function buildSnapshot(): array
     {
         $packages = Database::fetchAll(
-            "SELECT p.id, p.code, p.name, p.distribution, p.is_internal, p.is_trial,
+            "SELECT p.id, p.code, p.name, p.distribution, p.sale_model, p.is_internal, p.is_trial,
                     p.institution_limit, p.user_limit, p.storage_limit_gb, p.duration_days
              FROM packages p JOIN products pr ON pr.id = p.product_id
              WHERE p.deleted_at IS NULL AND p.status = 'active' AND pr.status = 'active'
@@ -47,6 +47,7 @@ final class PackageConfigService
                 'code' => $package['code'],
                 'name' => $package['name'],
                 'distribution' => $package['distribution'],
+                'sale_model' => ($package['sale_model'] ?? 'subscription') === 'perpetual' ? 'perpetual' : 'subscription',
                 'is_internal' => (int) $package['is_internal'] === 1,
                 'is_trial' => (int) $package['is_trial'] === 1,
                 'features' => $codes,
