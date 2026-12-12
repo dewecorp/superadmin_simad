@@ -35,7 +35,6 @@ final class PackageController extends Controller
         $packages = Database::fetchAll(
             'SELECT p.*, pr.name AS product_name,
                     (SELECT COUNT(*) FROM licenses l WHERE l.package_id = p.id AND l.deleted_at IS NULL AND l.status IN ("active","renewal_due","grace")) AS active_licenses,
-                    (SELECT COUNT(*) FROM license_addons la WHERE la.package_id = p.id AND la.status = "active") AS active_addons,
                     (SELECT COUNT(*) FROM package_features pf JOIN features f ON f.id = pf.feature_id WHERE pf.package_id = p.id AND f.status = \'active\') AS feature_count
              FROM packages p JOIN products pr ON pr.id = p.product_id
              WHERE ' . implode(' AND ', $where) . ' ORDER BY p.distribution, p.sort_order, p.name',
@@ -99,15 +98,10 @@ final class PackageController extends Controller
         $featureCodes = array_values(array_unique(array_map('strval', (array) $this->request->input('feature_codes', []))));
         $isInternal = $this->request->boolean('is_internal') ? 1 : 0;
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
-        $isAddon = $this->request->boolean('is_addon') ? 1 : 0;
-        if ($isAddon && ($isInternal || $isTrial)) {
-            flash('error', 'Konfigurasi Tidak Valid', 'Paket add-on tidak dapat sekaligus menjadi paket internal atau trial.');
-            redirect('/packages');
-        }
         $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
         $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
         $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
-        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial, $isAddon, $saleModel, $perpetualEntitlement): int {
+        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): int {
             $id = Database::insert('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
@@ -126,7 +120,6 @@ final class PackageController extends Controller
                 'storage_limit_gb' => $data['storage_limit_gb'] !== null && $data['storage_limit_gb'] !== '' ? (int) $data['storage_limit_gb'] : null,
                 'is_internal' => $isInternal,
                 'is_trial' => $isTrial,
-                'is_addon' => $isAddon,
                 'description' => $data['description'] ?: null,
                 'status' => $data['status'],
                 'sort_order' => (int) ($data['sort_order'] ?? 0),
@@ -171,20 +164,10 @@ final class PackageController extends Controller
         $featureCodes = array_values(array_unique(array_map('strval', (array) $this->request->input('feature_codes', []))));
         $isInternal = $this->request->boolean('is_internal') ? 1 : 0;
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
-        $isAddon = $this->request->boolean('is_addon') ? 1 : 0;
-        if ($isAddon && ($isInternal || $isTrial)) {
-            flash('error', 'Konfigurasi Tidak Valid', 'Paket add-on tidak dapat sekaligus menjadi paket internal atau trial.');
-            redirect('/packages');
-        }
-        $attached = (int) Database::value("SELECT COUNT(*) FROM license_addons WHERE package_id = ? AND status = 'active'", [(int) $id]);
-        if ((int) $package['is_addon'] === 1 && $isAddon === 0 && $attached > 0) {
-            flash('error', 'Add-on Masih Terpasang', 'Lepas paket add-on dari semua lisensi sebelum mengubahnya menjadi paket utama.');
-            redirect('/packages');
-        }
         $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
         $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
         $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
-        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial, $isAddon, $saleModel, $perpetualEntitlement): void {
+        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): void {
             Database::update('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
@@ -203,7 +186,6 @@ final class PackageController extends Controller
                 'storage_limit_gb' => $data['storage_limit_gb'] !== null && $data['storage_limit_gb'] !== '' ? (int) $data['storage_limit_gb'] : null,
                 'is_internal' => $isInternal,
                 'is_trial' => $isTrial,
-                'is_addon' => $isAddon,
                 'description' => $data['description'] ?: null,
                 'status' => $data['status'],
                 'sort_order' => (int) ($data['sort_order'] ?? 0),
@@ -224,8 +206,7 @@ final class PackageController extends Controller
         $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
         if (!$package) $this->abort(404, 'Paket tidak ditemukan.');
         $used = (int) Database::value('SELECT COUNT(*) FROM licenses WHERE package_id = ? AND deleted_at IS NULL', [(int) $id])
-            + (int) Database::value('SELECT COUNT(*) FROM subscriptions WHERE package_id = ? AND deleted_at IS NULL', [(int) $id])
-            + (int) Database::value("SELECT COUNT(*) FROM license_addons WHERE package_id = ? AND status = 'active'", [(int) $id]);
+            + (int) Database::value('SELECT COUNT(*) FROM subscriptions WHERE package_id = ? AND deleted_at IS NULL', [(int) $id]);
         if ($used > 0) {
             flash('error', 'Tidak Dapat Dihapus', 'Paket sudah dipakai lisensi/langganan. Nonaktifkan paket sebagai gantinya.');
             redirect('/packages');

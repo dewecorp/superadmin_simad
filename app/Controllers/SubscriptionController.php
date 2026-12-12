@@ -49,7 +49,7 @@ final class SubscriptionController extends Controller
             $params
         );
         $customers = Database::fetchAll('SELECT id, name, customer_number, type FROM customers WHERE deleted_at IS NULL ORDER BY name');
-        $packages = Database::fetchAll("SELECT p.*, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.is_addon = 0 ORDER BY pr.name, p.sort_order");
+        $packages = Database::fetchAll("SELECT p.*, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL AND p.status = 'active' ORDER BY pr.name, p.sort_order");
         $licenses = Database::fetchAll('SELECT l.id, l.license_number, l.customer_id, l.status FROM licenses l WHERE l.deleted_at IS NULL ORDER BY l.license_number');
         $counts = [
             'active' => (int) Database::value("SELECT COUNT(*) FROM subscriptions WHERE deleted_at IS NULL AND status IN ('active','renewal_due')"),
@@ -90,10 +90,6 @@ final class SubscriptionController extends Controller
         $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [(int) $data['package_id']]);
         if (!$customer || !$package) {
             flash('error', 'Data Tidak Valid', 'Pelanggan atau paket tidak ditemukan.');
-            redirect('/subscriptions');
-        }
-        if ((int) ($package['is_addon'] ?? 0) === 1) {
-            flash('error', 'Paket Add-on', 'Paket add-on tidak dapat dijadikan langganan utama. Pasang add-on melalui halaman lisensi pelanggan.');
             redirect('/subscriptions');
         }
         if ($package['status'] !== 'active') {
@@ -316,8 +312,8 @@ final class SubscriptionController extends Controller
             'notes' => 'nullable|max:255',
         ], '/subscriptions');
         $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [(int) $data['package_id']]);
-        if (!$package || $package['status'] !== 'active' || (int) ($package['is_addon'] ?? 0) === 1) {
-            flash('error', 'Paket Tidak Valid', 'Paket tujuan harus paket utama yang aktif, bukan paket add-on.');
+        if (!$package || $package['status'] !== 'active') {
+            flash('error', 'Paket Tidak Valid', 'Paket tujuan harus aktif.');
             redirect('/subscriptions');
         }
         if ((int) $package['id'] === (int) $subscription['package_id']) {

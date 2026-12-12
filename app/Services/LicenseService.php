@@ -94,7 +94,6 @@ final class LicenseService
             if (!$customer) throw new \RuntimeException('Pelanggan tidak ditemukan.');
             $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [(int) $data['package_id']]);
             if (!$package) throw new \RuntimeException('Paket tidak ditemukan.');
-            if ((int) ($package['is_addon'] ?? 0) === 1) throw new \RuntimeException('Paket add-on tidak dapat diterbitkan sebagai lisensi utama. Pasang add-on pada lisensi yang sudah ada.');
             if ($package['status'] !== 'active') throw new \RuntimeException('Paket belum aktif. Aktifkan paket sebelum menerbitkan lisensi.');
 
             $installationPublicId = trim((string) ($data['installation_id'] ?? ''));
@@ -102,8 +101,8 @@ final class LicenseService
             if ($installationPublicId !== '') {
                 $installation = Database::fetch('SELECT * FROM installations WHERE installation_id = ? AND deleted_at IS NULL', [$installationPublicId]);
             }
-            $domain = self::normalizeDomain((string) $data['domain']);
-            if ($domain === '') throw new \RuntimeException('Domain instalasi wajib diisi.');
+            $domain = self::normalizeInstallationUrl((string) $data['domain']);
+            if (self::normalizeDomain($domain) === '') throw new \RuntimeException('Domain instalasi wajib diisi.');
             if ($installation && (int) $installation['customer_id'] !== (int) $customer['id']) {
                 throw new \RuntimeException('Instalasi sudah terhubung dengan pelanggan lain.');
             }
@@ -330,13 +329,63 @@ final class LicenseService
         return [$valid, $status, $message];
     }
 
+    /**
+     * Simpan URL SIMAD apa adanya (skema, host, subfolder) agar admin dapat
+     * membuka dan menyinkronkan instalasi dengan alamat lengkap. Verifikasi
+     * aktivasi tetap memakai normalizeDomain() sehingga perbandingan hanya
+     * pada host dan tidak terpengaruh http/https, port, atau trailing slash.
+     */
+    public static function normalizeInstallationUrl(string $value): string
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return '';
+        }
+        if (!preg_match('~^[a-z][a-z0-9+.-]*://~i', $value)) {
+            $value = 'https://' . ltrim($value, '/');
+        }
+        $parts = parse_url($value);
+        if (!is_array($parts) || empty($parts['host'])) {
+            return self::normalizeDomain($value);
+        }
+        $scheme = strtolower((string) ($parts['scheme'] ?? 'https'));
+        if (!in_array($scheme, ['http', 'https'], true)) {
+            $scheme = 'https';
+        }
+        $url = $scheme . '://' . strtolower((string) $parts['host']);
+        if (!empty($parts['port'])) {
+            $url .= ':' . (int) $parts['port'];
+        }
+        $path = (string) ($parts['path'] ?? '');
+        if ($path !== '' && $path !== '/') {
+            $url .= '/' . ltrim($path, '/');
+        }
+        if (!empty($parts['query'])) {
+            $url .= '?' . $parts['query'];
+        }
+        return rtrim($url, '/');
+    }
+
     public static function normalizeDomain(string $domain): string
     {
         $domain = strtolower(trim($domain));
-        $domain = preg_replace('~^https?://~', '', $domain) ?? $domain;
+        $domain = preg_replace('~^[a-z][a-z0-9+.-]*://~i', '', $domain) ?? $domain;
         $domain = explode('/', $domain)[0];
-        $domain = explode(':', $domain)[0];
+        $domain = explode('?', $domain)[0];
+        $domain = preg_replace('~:\d+$~', '', $domain) ?? $domain;
         return rtrim($domain, '.');
+    }
+
+    /**
+     * Alamat lengkap SIMAD untuk ditampilkan/dibuka. Data lama hanya berisi
+     * host sehingga otomatis memakai https://.
+     */
+    public static function installationUrl(string $stored): string
+    {
+        if ($stored === '') {
+            return '';
+        }
+        return str_contains($stored, '://') ? $stored : 'https://' . ltrim($stored, '/');
     }
 
     public static function packageFeatureCodes(array $package): array
@@ -358,18 +407,45 @@ final class LicenseService
     }
 
     /**
-     * Fitur yang benar-benar dimiliki satu lisensi: fitur paket utama ditambah
-     * seluruh paket add-on yang masih aktif pada lisensi tersebut.
+     * Fitur khusus yang hanya diberikan kepada satu lisensi pelanggan.
+     * Biasanya berasal dari permintaan fitur yang dikembangkan khusus.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public static function grantedFeatures(int $licenseId): array
+    {
+        return Database::fetchAll(
+            "SELECT lf.*, f.code, f.name, f.module, f.category, f.status AS feature_status
+             FROM license_features lf
+             JOIN features f ON f.id = lf.feature_id
+             WHERE lf.license_id = ? AND lf.status = 'active'
+               AND f.deleted_at IS NULL AND f.status = 'active'
+             ORDER BY f.name",
+            [$licenseId]
+        );
+    }
+
+    public static function grantedFeatureCodes(int $licenseId): array
+    {
+        return array_values(array_unique(array_map(
+            static fn ($row) => (string) $row['code'],
+            self::grantedFeatures($licenseId)
+        )));
+    }
+
+    /**
+     * Entitlement lengkap satu lisensi: fitur paket utama ditambah fitur
+     * khusus pelanggan. Pergantian paket tidak menghapus fitur khusus karena
+     * pemberian melekat pada lisensi.
      */
     public static function licenseFeatureCodes(array $license): array
     {
-        $packageRows = Database::fetchAll(
-            'SELECT id, code, is_internal FROM packages WHERE id = ? AND deleted_at IS NULL',
+        $package = Database::fetch(
+            'SELECT id, is_internal FROM packages WHERE id = ? AND deleted_at IS NULL',
             [(int) $license['package_id']]
         );
-        $package = $packageRows[0] ?? [];
         $codes = $package ? self::packageFeatureCodes($package) : [];
-        foreach (self::addonFeatureCodes((int) $license['id']) as $code) {
+        foreach (self::grantedFeatureCodes((int) $license['id']) as $code) {
             $codes[] = $code;
         }
         $codes = array_values(array_unique($codes));
@@ -377,128 +453,137 @@ final class LicenseService
         return $codes;
     }
 
-    public static function addonFeatureCodes(int $licenseId): array
-    {
-        $rows = Database::fetchAll(
-            "SELECT DISTINCT f.code
-             FROM license_addons la
-             JOIN packages pk ON pk.id = la.package_id
-             JOIN package_features pf ON pf.package_id = pk.id
-             JOIN features f ON f.id = pf.feature_id
-             WHERE la.license_id = ? AND la.status = 'active'
-               AND pk.deleted_at IS NULL AND pk.status = 'active' AND pk.is_addon = 1
-               AND f.deleted_at IS NULL AND f.status = 'active'
-             ORDER BY f.code",
-            [$licenseId]
-        );
-        return array_values(array_unique(array_map(static fn ($row) => (string) $row['code'], $rows)));
-    }
-
-    public static function addonPackages(int $licenseId): array
-    {
-        return Database::fetchAll(
-            "SELECT la.*, pk.name, pk.code, pk.distribution, pk.sale_model,
-                    (SELECT COUNT(*) FROM package_features pf JOIN features f ON f.id = pf.feature_id
-                     WHERE pf.package_id = pk.id AND f.deleted_at IS NULL AND f.status = 'active') AS feature_count
-             FROM license_addons la
-             JOIN packages pk ON pk.id = la.package_id
-             WHERE la.license_id = ? AND la.status = 'active' AND pk.deleted_at IS NULL
-             ORDER BY la.id",
-            [$licenseId]
-        );
-    }
-
-    public static function availableAddonPackages(int $licenseId, int $basePackageId): array
-    {
-        return Database::fetchAll(
-            "SELECT pk.id, pk.name, pk.code, pk.distribution, pk.sale_model,
-                    (SELECT COUNT(*) FROM package_features pf JOIN features f ON f.id = pf.feature_id
-                     WHERE pf.package_id = pk.id AND f.deleted_at IS NULL AND f.status = 'active') AS feature_count
-             FROM packages pk
-             WHERE pk.deleted_at IS NULL AND pk.status = 'active' AND pk.is_addon = 1
-               AND pk.id <> ?
-               AND pk.distribution = (SELECT distribution FROM packages WHERE id = ?)
-               AND NOT EXISTS (
-                   SELECT 1 FROM license_addons la
-                   WHERE la.license_id = ? AND la.package_id = pk.id AND la.status = 'active'
-               )
-             ORDER BY pk.name",
-            [$basePackageId, $basePackageId, $licenseId]
-        );
-    }
-
-    public static function attachAddon(int $licenseId, int $packageId, ?int $adminId = null, ?string $notes = null): array
-    {
+    /**
+     * Berikan fitur khusus kepada satu lisensi. Fitur harus sudah aktif
+     * (disetujui Owner) agar tidak bisa dipakai sebelum siap dijual.
+     */
+    public static function grantFeature(
+        int $licenseId,
+        int $featureId,
+        ?int $featureRequestId = null,
+        ?int $adminId = null,
+        ?string $notes = null,
+        string $source = 'feature_request'
+    ): array {
         $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [$licenseId]);
-        if (!$license) throw new \RuntimeException('Lisensi tidak ditemukan.');
-        if (in_array((string) $license['status'], ['cancelled', 'suspended'], true)) {
-            throw new \RuntimeException('Lisensi dibatalkan atau ditangguhkan; add-on tidak dapat dipasang.');
+        if (!$license) {
+            throw new \RuntimeException('Lisensi tidak ditemukan.');
         }
-        $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [$packageId]);
-        if (!$package) throw new \RuntimeException('Paket add-on tidak ditemukan.');
-        if ((int) ($package['is_addon'] ?? 0) !== 1) throw new \RuntimeException('Paket yang dipilih bukan paket add-on.');
-        if ((string) $package['status'] !== 'active') throw new \RuntimeException('Paket add-on belum aktif.');
-        if ((int) $package['id'] === (int) $license['package_id']) throw new \RuntimeException('Paket add-on tidak boleh sama dengan paket utama lisensi.');
-        $base = Database::fetch('SELECT distribution FROM packages WHERE id = ?', [(int) $license['package_id']]);
-        if ($base && (string) $base['distribution'] !== (string) $package['distribution']) {
-            throw new \RuntimeException('Distribusi paket add-on harus sama dengan paket utama lisensi.');
+        if (in_array((string) $license['status'], ['cancelled', 'suspended', 'expired'], true)) {
+            throw new \RuntimeException('Lisensi tidak aktif; fitur tidak dapat diberikan.');
         }
-        $existing = Database::fetch('SELECT * FROM license_addons WHERE license_id = ? AND package_id = ?', [$licenseId, $packageId]);
+        $feature = Database::fetch('SELECT * FROM features WHERE id = ? AND deleted_at IS NULL', [$featureId]);
+        if (!$feature) {
+            throw new \RuntimeException('Fitur tidak ditemukan.');
+        }
+        if ((string) $feature['status'] !== 'active') {
+            throw new \RuntimeException('Fitur belum aktif. Aktifkan fitur di Katalog Fitur terlebih dahulu.');
+        }
+        $existing = Database::fetch(
+            'SELECT * FROM license_features WHERE license_id = ? AND feature_id = ?',
+            [$licenseId, $featureId]
+        );
         if ($existing && (string) $existing['status'] === 'active') {
-            throw new \RuntimeException('Paket add-on sudah terpasang pada lisensi ini.');
+            throw new \RuntimeException('Fitur ini sudah diberikan kepada lisensi tersebut.');
         }
         $now = date('Y-m-d H:i:s');
         if ($existing) {
-            Database::update('license_addons', [
+            Database::update('license_features', [
+                'feature_request_id' => $featureRequestId ?: $existing['feature_request_id'],
+                'source' => mb_substr($source, 0, 40),
                 'status' => 'active',
                 'notes' => $notes ? mb_substr($notes, 0, 255) : null,
-                'added_by' => $adminId,
+                'granted_by' => $adminId,
+                'granted_at' => $now,
                 'revoked_by' => null,
-                'activated_at' => $now,
                 'revoked_at' => null,
                 'updated_at' => $now,
             ], 'id = ?', [(int) $existing['id']]);
-            $addonId = (int) $existing['id'];
+            $grantId = (int) $existing['id'];
         } else {
-            $addonId = Database::insert('license_addons', [
+            $grantId = Database::insert('license_features', [
                 'license_id' => $licenseId,
-                'package_id' => $packageId,
+                'feature_id' => $featureId,
+                'feature_request_id' => $featureRequestId ?: null,
+                'source' => mb_substr($source, 0, 40),
                 'status' => 'active',
                 'notes' => $notes ? mb_substr($notes, 0, 255) : null,
-                'added_by' => $adminId,
-                'activated_at' => $now,
+                'granted_by' => $adminId,
+                'granted_at' => $now,
                 'created_at' => $now,
                 'updated_at' => $now,
             ]);
         }
         self::refreshPerpetualToken($licenseId);
-        return Database::fetch('SELECT * FROM license_addons WHERE id = ?', [$addonId]) ?: [];
+        return Database::fetch('SELECT * FROM license_features WHERE id = ?', [$grantId]) ?: [];
     }
 
-    public static function detachAddon(int $licenseId, int $addonId, ?int $adminId = null): array
+    public static function revokeFeature(int $licenseId, int $grantId, ?int $adminId = null): array
     {
-        $addon = Database::fetch('SELECT * FROM license_addons WHERE id = ? AND license_id = ?', [$addonId, $licenseId]);
-        if (!$addon) throw new \RuntimeException('Add-on tidak ditemukan pada lisensi ini.');
-        if ((string) $addon['status'] !== 'active') throw new \RuntimeException('Add-on sudah tidak aktif.');
+        $grant = Database::fetch(
+            'SELECT * FROM license_features WHERE id = ? AND license_id = ?',
+            [$grantId, $licenseId]
+        );
+        if (!$grant) {
+            throw new \RuntimeException('Pemberian fitur tidak ditemukan pada lisensi ini.');
+        }
+        if ((string) $grant['status'] !== 'active') {
+            throw new \RuntimeException('Fitur ini sudah tidak aktif pada lisensi.');
+        }
         $now = date('Y-m-d H:i:s');
-        Database::update('license_addons', [
+        Database::update('license_features', [
             'status' => 'revoked',
             'revoked_by' => $adminId,
             'revoked_at' => $now,
             'updated_at' => $now,
-        ], 'id = ?', [(int) $addonId]);
+        ], 'id = ?', [(int) $grantId]);
         self::refreshPerpetualToken($licenseId);
-        return $addon;
+        return $grant;
+    }
+
+    /**
+     * Lisensi yang menjadi tujuan pemberian fitur dari sebuah permintaan.
+     * Utamakan lisensi pada instalasi asal permintaan, lalu lisensi aktif
+     * terbaru milik pelanggan.
+     */
+    public static function licenseForFeatureRequest(array $request): ?array
+    {
+        $license = null;
+        if (!empty($request['installation_id'])) {
+            $license = Database::fetch(
+                "SELECT l.*, pk.name AS package_name, pk.code AS package_code
+                 FROM licenses l JOIN packages pk ON pk.id = l.package_id
+                 WHERE l.installation_id = ? AND l.deleted_at IS NULL
+                   AND l.status NOT IN ('cancelled')
+                 ORDER BY FIELD(l.status, 'active', 'renewal_due', 'grace', 'pending', 'expired', 'suspended'), l.id DESC
+                 LIMIT 1",
+                [(int) $request['installation_id']]
+            );
+        }
+        if (!$license && !empty($request['customer_id'])) {
+            $license = Database::fetch(
+                "SELECT l.*, pk.name AS package_name, pk.code AS package_code
+                 FROM licenses l JOIN packages pk ON pk.id = l.package_id
+                 WHERE l.customer_id = ? AND l.deleted_at IS NULL
+                   AND l.status NOT IN ('cancelled')
+                 ORDER BY FIELD(l.status, 'active', 'renewal_due', 'grace', 'pending', 'expired', 'suspended'), l.id DESC
+                 LIMIT 1",
+                [(int) $request['customer_id']]
+            );
+        }
+        return $license;
     }
 
     private static function refreshPerpetualToken(int $licenseId): void
     {
         $license = Database::fetch('SELECT * FROM licenses WHERE id = ?', [$licenseId]);
-        if (!$license || !self::isPerpetual($license)) return;
+        if (!$license || !self::isPerpetual($license)) {
+            return;
+        }
         try {
             self::issuePerpetualToken($licenseId);
         } catch (\Throwable $e) {
-            error_log('Perpetual token refresh after add-on change failed: ' . $e->getMessage());
+            error_log('Perpetual token refresh after feature grant change failed: ' . $e->getMessage());
         }
     }
 

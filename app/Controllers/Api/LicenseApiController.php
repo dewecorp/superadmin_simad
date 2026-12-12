@@ -112,6 +112,8 @@ final class LicenseApiController extends Controller
                 'valid' => $valid,
                 'status' => $status,
                 'license_number' => $license['license_number'],
+                'installation_id' => $installation['installation_id'],
+                'domain' => $license['domain'],
                 'license_type' => LicenseService::modelOf($license),
                 'update_entitlement' => $updateEntitlement,
                 'package' => $package['code'] ?? null,
@@ -203,7 +205,7 @@ final class LicenseApiController extends Controller
         $packages = Database::fetchAll(
             "SELECT pk.*, p.name AS product_name, p.slug AS product_slug
              FROM packages pk JOIN products p ON p.id = pk.product_id
-             WHERE pk.deleted_at IS NULL AND pk.status = 'active' AND p.status = 'active' AND pk.is_addon = 0
+             WHERE pk.deleted_at IS NULL AND pk.status = 'active' AND p.status = 'active'
              ORDER BY p.sort_order, pk.sort_order"
         );
         $features = [];
@@ -579,7 +581,7 @@ final class LicenseApiController extends Controller
                 'checksum' => $config['checksum'],
                 'generated_at' => $config['generated_at'],
                 'package' => $config['package'],
-                'addons' => $config['addons'] ?? [],
+                'granted_features' => $config['granted_features'] ?? [],
                 'features' => $config['features'],
                 'license_type' => $license ? LicenseService::modelOf($license) : null,
                 'update_entitlement' => $license ? LicenseService::updateEntitlement($license) : 'none',

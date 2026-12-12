@@ -61,7 +61,7 @@ final class LicenseController extends Controller
             'pending' => (int) Database::value("SELECT COUNT(*) FROM licenses WHERE deleted_at IS NULL AND status = 'pending'"),
         ];
         $customers = Database::fetchAll('SELECT id, name, customer_number, type, status FROM customers WHERE deleted_at IS NULL ORDER BY name');
-        $packages = Database::fetchAll("SELECT p.*, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.is_addon = 0 ORDER BY pr.name, p.sort_order");
+        $packages = Database::fetchAll("SELECT p.*, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL AND p.status = 'active' ORDER BY pr.name, p.sort_order");
 
         $this->view('licenses/index', [
             'title' => 'Lisensi',
@@ -140,20 +140,7 @@ final class LicenseController extends Controller
         $installations = Database::fetchAll('SELECT id, installation_id, name, domain FROM installations WHERE customer_id = ? AND deleted_at IS NULL ORDER BY name', [(int) $license['customer_id']]);
         $customers = Database::fetchAll('SELECT id, name, customer_number, type FROM customers WHERE deleted_at IS NULL ORDER BY name');
         $features = Database::fetchAll('SELECT feature FROM package_features WHERE package_id = ? ORDER BY sort_order, id', [(int) $license['package_id']]);
-        $addons = LicenseService::addonPackages((int) $license['id']);
-        $addonPackages = LicenseService::availableAddonPackages((int) $license['id'], (int) $license['package_id']);
-        $addonFeatures = Database::fetchAll(
-            "SELECT f.name AS feature, pk.name AS package_name
-             FROM license_addons la
-             JOIN packages pk ON pk.id = la.package_id
-             JOIN package_features pf ON pf.package_id = pk.id
-             JOIN features f ON f.id = pf.feature_id
-             WHERE la.license_id = ? AND la.status = 'active'
-               AND pk.deleted_at IS NULL AND pk.status = 'active' AND pk.is_addon = 1
-               AND f.deleted_at IS NULL AND f.status = 'active'
-             ORDER BY pk.name, f.name",
-            [(int) $id]
-        );
+        $specialFeatures = LicenseService::grantedFeatures((int) $license['id']);
         $upgradePurchases = Database::fetchAll(
             'SELECT pup.*, r.name AS release_name FROM perpetual_upgrade_purchases pup
              LEFT JOIN software_releases r ON r.version = pup.to_version
@@ -186,9 +173,7 @@ final class LicenseController extends Controller
             'installations' => $installations,
             'customers' => $customers,
             'features' => $features,
-            'addons' => $addons,
-            'addonPackages' => $addonPackages,
-            'addonFeatures' => $addonFeatures,
+            'specialFeatures' => $specialFeatures,
             'upgradePurchases' => $upgradePurchases,
             'entitlementHistories' => $entitlementHistories,
             'publishedReleases' => $publishedReleases,
@@ -249,7 +234,7 @@ final class LicenseController extends Controller
             $now = date('Y-m-d H:i:s');
             Database::update('licenses', [
                 'license_type' => $licenseType,
-                'domain' => LicenseService::normalizeDomain((string) $data['domain']),
+                'domain' => LicenseService::normalizeInstallationUrl((string) $data['domain']),
                 'fingerprint' => $data['fingerprint'] ?: null,
                 'starts_at' => $data['starts_at'],
                 'ends_at' => $endsAt,
@@ -260,8 +245,11 @@ final class LicenseController extends Controller
                 'updated_at' => $now,
             ], 'id = ?', [(int) $license['id']]);
             $installationUpdate = [
-                'domain' => LicenseService::normalizeDomain((string) $data['domain']),
+                'domain' => LicenseService::normalizeInstallationUrl((string) $data['domain']),
                 'fingerprint' => $data['fingerprint'] ?: null,
+                // Minta SIMAD menarik konfigurasi bertanda tangan terbaru pada
+                // sinkronisasi berikutnya setelah URL/identitas diubah.
+                'feature_sync_requested_at' => $now,
                 'updated_at' => $now,
             ];
             if ($newInstallationId !== '' && empty($license['activated_at'])) {
@@ -271,6 +259,30 @@ final class LicenseController extends Controller
         });
         $this->audit('license.updated', 'license', $id, 'Lisensi diperbarui: ' . $license['license_number']);
         flash('success', 'Perubahan Disimpan', 'Konfigurasi lisensi diperbarui.');
+        redirect('/licenses/' . $id);
+    }
+
+    /**
+     * Cabut fitur khusus pelanggan dari lisensi ini. Fitur tetap ada di
+     * katalog dan paket lain, hanya berhenti berlaku untuk lisensi ini.
+     */
+    public function revokeFeature(string $id, string $grantId): void
+    {
+        $this->authorize('licenses.manage');
+        $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$license) $this->abort(404, 'Lisensi tidak ditemukan.');
+        try {
+            $grant = LicenseService::revokeFeature((int) $id, (int) $grantId, Auth::id());
+            $feature = Database::fetch('SELECT code, name FROM features WHERE id = ?', [(int) $grant['feature_id']]);
+        } catch (\RuntimeException $e) {
+            flash('error', 'Fitur Gagal Dicabut', $e->getMessage());
+            redirect('/licenses/' . $id);
+        }
+        $this->audit('license.feature_revoked', 'license', $id, 'Fitur khusus dicabut: ' . ($feature['code'] ?? '-'), [
+            'feature_id' => (int) ($grant['feature_id'] ?? 0),
+            'grant_id' => (int) $grantId,
+        ]);
+        flash('success', 'Fitur Khusus Dicabut', ($feature['name'] ?? 'Fitur') . ' tidak lagi aktif untuk lisensi ini.');
         redirect('/licenses/' . $id);
     }
 
@@ -360,46 +372,6 @@ final class LicenseController extends Controller
         [$valid, $status, $message] = LicenseService::validateLicense($license, $installation, $this->request->ip());
         $this->audit('license.validated_manual', 'license', $id, 'Validasi manual: ' . $status . ' (' . ($valid ? 'valid' : 'invalid') . ')');
         flash($valid ? 'success' : 'warning', 'Validasi Lisensi', $message);
-        redirect('/licenses/' . $id);
-    }
-
-    public function attachAddon(string $id): void
-    {
-        $this->authorize('licenses.manage');
-        $data = $this->validateOrBack([
-            'package_id' => 'required|integer|exists:packages,id',
-            'notes' => 'nullable|max:255',
-        ], '/licenses/' . $id);
-        try {
-            $addon = LicenseService::attachAddon((int) $id, (int) $data['package_id'], Auth::id(), $data['notes'] ?? null);
-            $package = Database::fetch('SELECT name, code FROM packages WHERE id = ?', [(int) $data['package_id']]);
-        } catch (\RuntimeException $e) {
-            flash('error', 'Add-on Gagal Dipasang', $e->getMessage());
-            redirect('/licenses/' . $id);
-        }
-        $this->audit('license.addon_attached', 'license', $id, 'Add-on dipasang: ' . ($package['name'] ?? '-'), [
-            'package_id' => (int) $data['package_id'],
-            'addon_id' => (int) ($addon['id'] ?? 0),
-        ]);
-        flash('success', 'Add-on Dipasang', ($package['name'] ?? 'Paket add-on') . ' sekarang aktif hanya untuk lisensi ini.');
-        redirect('/licenses/' . $id);
-    }
-
-    public function detachAddon(string $id, string $addonId): void
-    {
-        $this->authorize('licenses.manage');
-        try {
-            $addon = LicenseService::detachAddon((int) $id, (int) $addonId, Auth::id());
-            $package = Database::fetch('SELECT name FROM packages WHERE id = ?', [(int) $addon['package_id']]);
-        } catch (\RuntimeException $e) {
-            flash('error', 'Add-on Gagal Dilepas', $e->getMessage());
-            redirect('/licenses/' . $id);
-        }
-        $this->audit('license.addon_detached', 'license', $id, 'Add-on dilepas: ' . ($package['name'] ?? '-'), [
-            'package_id' => (int) ($addon['package_id'] ?? 0),
-            'addon_id' => (int) $addonId,
-        ]);
-        flash('success', 'Add-on Dilepas', ($package['name'] ?? 'Paket add-on') . ' tidak lagi aktif untuk lisensi ini.');
         redirect('/licenses/' . $id);
     }
 

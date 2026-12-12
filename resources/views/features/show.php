@@ -65,6 +65,69 @@ $canManage = Auth::can('features.manage');
     </div>
 </div>
 
+<section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+    <div class="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-900">Fitur Khusus Pelanggan</h2>
+            <p class="mt-1 max-w-2xl text-[11px] leading-relaxed text-slate-500">Fitur hasil pengembangan diberikan hanya kepada lisensi pelanggan yang mengajukan. Fitur tidak dimasukkan ke paket, sehingga pelanggan lain tidak mendapatkannya. Pemberian tetap berlaku saat pelanggan berganti paket.</p>
+        </div>
+        <?php if ($targetLicense): ?><a href="<?= e(url('/licenses/' . $targetLicense['id'])) ?>" class="shrink-0 rounded-xl border border-slate-200 px-3 py-2 text-[11px] font-medium text-slate-700 hover:bg-slate-50">Buka lisensi</a><?php endif; ?>
+    </div>
+
+    <?php if (!$targetLicense): ?>
+    <p class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">Pelanggan ini belum memiliki lisensi. Terbitkan lisensi terlebih dahulu agar fitur khusus dapat diberikan.</p>
+    <?php else: ?>
+    <div class="mt-4 grid gap-2 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-600 sm:grid-cols-3">
+        <div><span class="text-slate-400">Lisensi</span><p class="font-medium text-slate-800"><?= e($targetLicense['license_number']) ?></p></div>
+        <div><span class="text-slate-400">Paket saat ini</span><p class="font-medium text-slate-800"><?= e($targetLicense['package_name'] ?? '—') ?></p></div>
+        <div><span class="text-slate-400">Status</span><p class="font-medium text-slate-800"><?= e(status_label($targetLicense['status'])) ?></p></div>
+    </div>
+
+    <div class="mt-4">
+        <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Fitur khusus aktif (<?= count($grants) ?>)</p>
+        <?php if (empty($grants)): ?>
+        <p class="mt-2 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-3 text-[11px] text-slate-500">Belum ada fitur khusus yang diberikan kepada pelanggan ini.</p>
+        <?php else: ?>
+        <ul class="mt-2 divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <?php foreach ($grants as $grant): ?>
+            <li class="flex items-center justify-between gap-3 px-3 py-2.5">
+                <div class="min-w-0">
+                    <p class="truncate text-[11px] font-medium text-slate-700"><?= e($grant['name']) ?></p>
+                    <p class="text-[10px] text-slate-400"><code><?= e($grant['code']) ?></code><?= $grant['module'] ? ' · ' . e($grant['module']) : '' ?> · sejak <?= e(date_id($grant['granted_at'] ?: $grant['created_at'])) ?></p>
+                </div>
+                <?php if ($canManage): ?>
+                <form action="<?= e(url('/licenses/' . $targetLicense['id'] . '/features/' . $grant['id'] . '/revoke')) ?>" method="post" data-confirm="Cabut fitur ini dari lisensi pelanggan? Fitur berhenti berlaku untuk SIMAD pelanggan ini." data-confirm-title="Cabut Fitur Khusus">
+                    <?= csrf_field() ?><button class="rounded-lg px-2.5 py-1.5 text-[10px] font-medium text-rose-600 hover:bg-rose-50">Cabut</button>
+                </form>
+                <?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($canManage): ?>
+    <form action="<?= e(url('/features/' . $request['id'] . '/grant')) ?>" method="post" class="mt-4 grid gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+        <?= csrf_field() ?>
+        <div>
+            <label for="grant-feature" class="mb-1.5 block text-[11px] font-medium text-slate-700">Fitur hasil pengembangan</label>
+            <select id="grant-feature" name="feature_id" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
+                <option value="">Pilih fitur aktif</option>
+                <?php foreach ($availableFeatures as $feature): ?><option value="<?= (int) $feature['id'] ?>"><?= e($feature['name']) ?> · <?= e($feature['code']) ?></option><?php endforeach; ?>
+            </select>
+            <?php if (empty($availableFeatures)): ?><p class="mt-1 text-[10px] text-amber-700">Tidak ada fitur aktif yang belum diberikan. Aktifkan fitur baru di <a href="<?= e(url('/feature-registry')) ?>" class="font-semibold hover:underline">Katalog Fitur</a> setelah manifest SIMAD disinkronkan.</p><?php endif; ?>
+        </div>
+        <div>
+            <label for="grant-notes" class="mb-1.5 block text-[11px] font-medium text-slate-700">Catatan (opsional)</label>
+            <input id="grant-notes" name="notes" maxlength="255" placeholder="Kesepakatan, invoice, atau ruang lingkup" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
+        </div>
+        <button class="rounded-xl bg-emerald-700 px-4 py-2 text-[11px] font-semibold text-white hover:bg-emerald-800" <?= empty($availableFeatures) ? 'disabled' : '' ?>>Berikan ke pelanggan ini</button>
+    </form>
+    <p class="mt-2 text-[10px] text-slate-400">Fitur hanya muncul di SIMAD pelanggan ini setelah instalasi menarik konfigurasi bertanda tangan berikutnya. Fitur tidak perlu dicentang di paket mana pun.</p>
+    <?php endif; ?>
+    <?php endif; ?>
+</section>
+
 <?php if ($canManage): ?>
 <?= component('modal', [
     'id' => 'modal-update-feature',

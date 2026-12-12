@@ -78,10 +78,13 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
             </div>
         </div>
         <div>
-            <p class="mb-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">Domain</p>
+            <p class="mb-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">URL SIMAD</p>
             <div class="flex items-center gap-2">
                 <code class="flex-1 break-all rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-800 ring-1 ring-slate-200"><?= e($license['domain'] ?? '') ?></code>
                 <button type="button" data-copy="<?= e($license['domain'] ?? '') ?>" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Salin</button>
+                <?php if (!empty($license['domain'])): ?>
+                <a href="<?= e(App\Services\LicenseService::installationUrl((string) $license['domain'])) ?>" target="_blank" rel="noopener" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-navy-700 hover:bg-slate-50">Buka</a>
+                <?php endif; ?>
             </div>
         </div>
     </div>
@@ -167,52 +170,32 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
             <?php foreach ($features as $feature): ?><li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"></i><?= e($feature['feature']) ?></li><?php endforeach; ?>
         </ul>
         <?php endif; ?>
-        <div class="mt-4 border-t border-slate-100 pt-4">
+        <div class="mt-4 border-t border-slate-100 pt-3">
             <div class="flex items-center justify-between gap-2">
                 <div>
-                    <h3 class="text-xs font-semibold text-slate-800">Paket Add-on</h3>
-                    <p class="mt-0.5 text-[10px] text-slate-400">Fitur tambahan/custom yang hanya berlaku untuk lisensi pelanggan ini.</p>
+                    <h3 class="text-xs font-semibold text-slate-800">Fitur Khusus Pelanggan</h3>
+                    <p class="mt-0.5 text-[10px] text-slate-400">Hanya berlaku untuk lisensi ini dan tetap aktif saat pelanggan berganti paket.</p>
                 </div>
-                <span class="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-medium text-violet-700"><?= count($addons) ?> aktif</span>
+                <span class="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-medium text-violet-700"><?= count($specialFeatures) ?> aktif</span>
             </div>
-            <?php if ($addons): ?>
-            <div class="mt-2.5 space-y-1.5">
-                <?php foreach ($addons as $addon): ?>
-                <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-2.5 py-2">
+            <?php if ($specialFeatures): ?>
+            <ul class="mt-2.5 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                <?php foreach ($specialFeatures as $feature): ?>
+                <li class="flex items-center justify-between gap-2 px-2.5 py-2">
                     <div class="min-w-0">
-                        <p class="truncate text-[11px] font-medium text-slate-700"><?= e($addon['name']) ?></p>
-                        <p class="text-[9px] text-slate-400"><code><?= e($addon['code']) ?></code> · <?= (int) $addon['feature_count'] ?> fitur · sejak <?= e(date_id($addon['activated_at'] ?? $addon['created_at'])) ?></p>
+                        <p class="truncate text-[11px] font-medium text-slate-700"><?= e($feature['name']) ?></p>
+                        <p class="text-[9px] text-slate-400"><code><?= e($feature['code']) ?></code><?= $feature['module'] ? ' · ' . e($feature['module']) : '' ?> · sejak <?= e(date_id($feature['granted_at'] ?: $feature['created_at'])) ?></p>
                     </div>
                     <?php if ($canManage): ?>
-                    <form action="<?= e(url('/licenses/' . $license['id'] . '/addons/' . $addon['id'] . '/remove')) ?>" method="post" data-confirm="Lepas add-on ini dari lisensi? Fitur tambahan akan berhenti berlaku untuk lisensi ini." data-confirm-title="Lepas Add-on"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Lepas add-on"><i data-lucide="x" class="h-3.5 w-3.5"></i></button></form>
+                    <form action="<?= e(url('/licenses/' . $license['id'] . '/features/' . $feature['id'] . '/revoke')) ?>" method="post" data-confirm="Cabut fitur khusus ini dari lisensi? Fitur berhenti berlaku untuk SIMAD pelanggan ini." data-confirm-title="Cabut Fitur Khusus">
+                        <?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Cabut fitur"><i data-lucide="x" class="h-3.5 w-3.5"></i></button>
+                    </form>
                     <?php endif; ?>
-                </div>
+                </li>
                 <?php endforeach; ?>
-            </div>
-            <?php endif; ?>
-            <?php if ($addonFeatures): ?>
-            <div class="mt-2.5 rounded-xl bg-violet-50/60 p-2.5">
-                <p class="text-[9px] font-semibold uppercase tracking-wide text-violet-700">Fitur add-on aktif</p>
-                <ul class="mt-1.5 space-y-1 text-[10px] text-slate-600">
-                    <?php foreach ($addonFeatures as $feature): ?><li class="flex gap-1.5"><i data-lucide="plus" class="mt-0.5 h-3 w-3 shrink-0 text-violet-600"></i><span><?= e($feature['feature']) ?> <span class="text-slate-400">· <?= e($feature['package_name']) ?></span></span></li><?php endforeach; ?>
-                </ul>
-            </div>
-            <?php endif; ?>
-            <?php if ($canManage && $addonPackages): ?>
-            <form action="<?= e(url('/licenses/' . $license['id'] . '/addons')) ?>" method="post" class="mt-3 space-y-2">
-                <?= csrf_field() ?>
-                <div>
-                    <label for="license-addon-package" class="mb-1 block text-[10px] font-medium text-slate-600">Pasang paket add-on</label>
-                    <select id="license-addon-package" name="package_id" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-[11px]">
-                        <option value="">Pilih paket add-on</option>
-                        <?php foreach ($addonPackages as $addonPackage): ?><option value="<?= (int) $addonPackage['id'] ?>"><?= e($addonPackage['name']) ?> · <?= (int) $addonPackage['feature_count'] ?> fitur</option><?php endforeach; ?>
-                    </select>
-                </div>
-                <input name="notes" maxlength="255" placeholder="Catatan (opsional)" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-[11px]">
-                <button class="w-full rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-semibold text-white hover:bg-violet-800">Pasang add-on</button>
-            </form>
-            <?php elseif ($canManage): ?>
-            <p class="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2.5 text-[10px] text-slate-500">Belum ada paket add-on aktif dengan distribusi yang sama. Buat paket add-on di <a href="<?= e(url('/packages')) ?>" class="font-semibold text-navy-700 hover:underline">Paket</a>.</p>
+            </ul>
+            <?php else: ?>
+            <p class="mt-2.5 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2.5 text-[10px] text-slate-500">Belum ada fitur khusus. Berikan fitur dari halaman <a href="<?= e(url('/features')) ?>" class="font-semibold text-navy-700 hover:underline">Permintaan Fitur</a> pelanggan.</p>
             <?php endif; ?>
         </div>
     </section>

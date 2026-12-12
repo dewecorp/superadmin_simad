@@ -78,9 +78,8 @@ $router->post('/licenses/{id}/update', [LicenseController::class, 'update'], ['a
 $router->post('/licenses/{id}/regenerate-token', [LicenseController::class, 'regenerateToken'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/update-entitlement', [LicenseController::class, 'updateEntitlement'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/issue-token', [LicenseController::class, 'issueToken'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/features/{grantId}/revoke', [LicenseController::class, 'revokeFeature'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/perpetual-upgrade', [LicenseController::class, 'upgradePerpetual'], ['auth', 'permission:licenses.manage']);
-$router->post('/licenses/{id}/addons', [LicenseController::class, 'attachAddon'], ['auth', 'permission:licenses.manage']);
-$router->post('/licenses/{id}/addons/{addonId}/remove', [LicenseController::class, 'detachAddon'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/validate', [LicenseController::class, 'validateNow'], ['auth', 'permission:licenses.validate']);
 $router->post('/licenses/{id}/extend', [LicenseController::class, 'extend'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/status', [LicenseController::class, 'changeStatus'], ['auth', 'permission:licenses.manage']);
@@ -120,6 +119,7 @@ $router->get('/support/attachments/{id}', [TicketController::class, 'serveAttach
 $router->get('/features', [FeatureRequestController::class, 'index'], ['auth', 'permission:features.view']);
 $router->get('/features/{id}', [FeatureRequestController::class, 'show'], ['auth', 'permission:features.view']);
 $router->post('/features/{id}/update', [FeatureRequestController::class, 'update'], ['auth', 'permission:features.manage']);
+$router->post('/features/{id}/grant', [FeatureRequestController::class, 'grantFeature'], ['auth', 'permission:features.manage']);
 
 // Releases / updates
 $router->get('/updates', [UpdateController::class, 'index'], ['auth', 'permission:releases.view']);

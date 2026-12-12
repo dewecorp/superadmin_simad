@@ -38,9 +38,9 @@ $installations = $installations ?? [];
     <?php endif; ?>
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
-            <label for="l-domain" class="mb-1.5 block text-xs font-medium text-slate-700">Domain instalasi <span class="text-rose-500">*</span></label>
-            <input id="l-domain" name="domain" required value="<?= e($license['domain'] ?? old('domain')) ?>" placeholder="simad.sekolah.sch.id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
-            <p class="mt-1 text-[10px] text-slate-400">Tanpa protokol. Domain harus sama saat aktivasi.</p>
+            <label for="l-domain" class="mb-1.5 block text-xs font-medium text-slate-700">URL SIMAD lengkap <span class="text-rose-500">*</span></label>
+            <input id="l-domain" name="domain" required value="<?= e($license['domain'] ?? old('domain')) ?>" placeholder="https://simad.sekolah.sch.id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <p class="mt-1 text-[10px] text-slate-400">Sertakan https:// dan subfolder bila ada, contoh: https://simad.sekolah.sch.id/simad. Verifikasi aktivasi hanya mencocokkan host.</p>
         </div>
         <div>
             <label for="l-installation" class="mb-1.5 block text-xs font-medium text-slate-700">Installation ID SIMAD <span class="font-normal text-slate-400">(penting untuk sinkron)</span></label>

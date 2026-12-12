@@ -7,6 +7,7 @@ namespace App\Controllers;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
+use App\Services\LicenseService;
 use App\Services\SequenceService;
 
 final class FeatureRequestController extends Controller
@@ -139,14 +140,91 @@ final class FeatureRequestController extends Controller
         if (!$request) $this->abort(404, 'Permintaan fitur tidak ditemukan.');
         $history = Database::fetchAll('SELECT h.*, a.name AS admin_name FROM feature_request_histories h LEFT JOIN admins a ON a.id = h.admin_id WHERE h.feature_request_id = ? ORDER BY h.id DESC', [(int) $id]);
         $admins = Database::fetchAll("SELECT id, name FROM admins WHERE deleted_at IS NULL AND status = 'active' ORDER BY name");
+        $targetLicense = LicenseService::licenseForFeatureRequest($request);
+        $grants = $targetLicense ? LicenseService::grantedFeatures((int) $targetLicense['id']) : [];
+        $grantedIds = array_map(static fn ($grant) => (int) $grant['feature_id'], $grants);
+        $availableFeatures = [];
+        if ($targetLicense) {
+            $sql = "SELECT id, code, name, module, category FROM features
+                    WHERE deleted_at IS NULL AND status = 'active'";
+            $params = [];
+            if ($grantedIds) {
+                $sql .= ' AND id NOT IN (' . implode(',', array_fill(0, count($grantedIds), '?')) . ')';
+                $params = $grantedIds;
+            }
+            $sql .= ' ORDER BY name';
+            $availableFeatures = Database::fetchAll($sql, $params);
+        }
         $this->view('features/show', [
             'title' => $request['request_number'],
             'request' => $request,
             'history' => $history,
             'admins' => $admins,
             'statuses' => self::STATUSES,
+            'targetLicense' => $targetLicense,
+            'grants' => $grants,
+            'availableFeatures' => $availableFeatures,
             'breadcrumbs' => [['label' => 'Permintaan Fitur', 'url' => url('/features')], ['label' => $request['request_number']]],
         ]);
+    }
+
+    /**
+     * Berikan fitur hasil pengembangan hanya kepada pelanggan yang mengajukan.
+     * Fitur tidak dimasukkan ke paket mana pun agar pelanggan lain tidak
+     * mendapatkannya. Pemberian melekat pada lisensi dan tetap berlaku saat
+     * pelanggan berganti paket.
+     */
+    public function grantFeature(string $id): void
+    {
+        $this->authorize('features.manage');
+        $request = Database::fetch('SELECT * FROM feature_requests WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$request) $this->abort(404, 'Permintaan fitur tidak ditemukan.');
+        $data = $this->validateOrBack([
+            'feature_id' => 'required|integer|exists:features,id',
+            'notes' => 'nullable|max:255',
+        ], '/features/' . $id);
+
+        $license = LicenseService::licenseForFeatureRequest($request);
+        if (!$license) {
+            flash('error', 'Lisensi Tidak Ditemukan', 'Pelanggan ini belum memiliki lisensi aktif. Terbitkan lisensi terlebih dahulu sebelum memberikan fitur khusus.');
+            redirect('/features/' . $id);
+        }
+
+        try {
+            LicenseService::grantFeature(
+                (int) $license['id'],
+                (int) $data['feature_id'],
+                (int) $request['id'],
+                Auth::id(),
+                $data['notes'] ?? null,
+                'feature_request'
+            );
+        } catch (\RuntimeException $e) {
+            flash('error', 'Fitur Gagal Diberikan', $e->getMessage());
+            redirect('/features/' . $id);
+        }
+
+        $feature = Database::fetch('SELECT code, name FROM features WHERE id = ?', [(int) $data['feature_id']]);
+        $now = date('Y-m-d H:i:s');
+        if (!empty($request['installation_id'])) {
+            Database::update('installations', [
+                'feature_sync_requested_at' => $now,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $request['installation_id']]);
+        }
+        Database::insert('feature_request_histories', [
+            'feature_request_id' => (int) $request['id'],
+            'status' => (string) $request['status'],
+            'note' => 'Fitur ' . ($feature['code'] ?? '-') . ' diberikan khusus kepada lisensi ' . $license['license_number'] . '.',
+            'admin_id' => Auth::id(),
+            'created_at' => $now,
+        ]);
+        $this->audit('feature.granted', 'feature_request', $id, 'Fitur khusus diberikan: ' . ($feature['code'] ?? '-') . ' untuk ' . $license['license_number'], [
+            'license_id' => (int) $license['id'],
+            'feature_id' => (int) $data['feature_id'],
+        ]);
+        flash('success', 'Fitur Khusus Diberikan', ($feature['name'] ?? 'Fitur') . ' kini hanya aktif pada SIMAD pelanggan ini. Pelanggan lain tidak mendapatkannya.');
+        redirect('/features/' . $id);
     }
 
     public function update(string $id): void
