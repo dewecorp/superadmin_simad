@@ -64,6 +64,7 @@ final class LicenseService
             "UPDATE licenses SET status = CASE
                 WHEN status IN ('suspended','cancelled') THEN status
                 WHEN license_type IN ('perpetual','internal') THEN (CASE WHEN activated_at IS NULL AND status = 'pending' THEN 'pending' ELSE 'active' END)
+                WHEN ends_at >= '9000-01-01' THEN (CASE WHEN activated_at IS NULL AND status = 'pending' THEN 'pending' ELSE 'active' END)
                 WHEN activated_at IS NULL AND status = 'pending' THEN 'pending'
                 WHEN CURDATE() > DATE_ADD(ends_at, INTERVAL offline_grace_days DAY) THEN 'expired'
                 WHEN CURDATE() > ends_at THEN 'grace'
@@ -75,6 +76,8 @@ final class LicenseService
         Database::query(
             "UPDATE subscriptions SET status = CASE
                 WHEN status IN ('stopped','draft') THEN status
+                WHEN billing_model = 'perpetual' THEN 'active'
+                WHEN ends_at >= '9000-01-01' THEN 'active'
                 WHEN CURDATE() > DATE_ADD(ends_at, INTERVAL 30 DAY) THEN 'expired'
                 WHEN CURDATE() > ends_at THEN 'grace'
                 WHEN starts_at > CURDATE() THEN 'draft'

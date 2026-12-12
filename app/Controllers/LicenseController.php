@@ -139,6 +139,11 @@ final class LicenseController extends Controller
         $invoices = Database::fetchAll('SELECT * FROM invoices WHERE customer_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT 10', [(int) $license['customer_id']]);
         $installations = Database::fetchAll('SELECT id, installation_id, name, domain FROM installations WHERE customer_id = ? AND deleted_at IS NULL ORDER BY name', [(int) $license['customer_id']]);
         $customers = Database::fetchAll('SELECT id, name, customer_number, type FROM customers WHERE deleted_at IS NULL ORDER BY name');
+        $packages = Database::fetchAll(
+            "SELECT p.*, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id
+             WHERE p.deleted_at IS NULL AND (p.status = 'active' OR p.id = ?) ORDER BY pr.name, p.sort_order",
+            [(int) $license['package_id']]
+        );
         $features = Database::fetchAll('SELECT feature FROM package_features WHERE package_id = ? ORDER BY sort_order, id', [(int) $license['package_id']]);
         $specialFeatures = LicenseService::grantedFeatures((int) $license['id']);
         $upgradePurchases = Database::fetchAll(
@@ -172,6 +177,7 @@ final class LicenseController extends Controller
             'invoices' => $invoices,
             'installations' => $installations,
             'customers' => $customers,
+            'packages' => $packages,
             'features' => $features,
             'specialFeatures' => $specialFeatures,
             'upgradePurchases' => $upgradePurchases,
@@ -189,25 +195,47 @@ final class LicenseController extends Controller
         $this->authorize('licenses.manage');
         $license = Database::fetch('SELECT * FROM licenses WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
         if (!$license) $this->abort(404, 'Lisensi tidak ditemukan.');
-        $package = Database::fetch('SELECT is_internal, sale_model FROM packages WHERE id = ?', [(int) $license['package_id']]);
-        $packageInternal = (int) ($package['is_internal'] ?? 0) === 1;
-        $packagePerpetual = ($package['sale_model'] ?? 'subscription') === 'perpetual';
-        $licenseType = $packageInternal ? 'internal' : ($packagePerpetual ? 'perpetual' : LicenseService::modelOf($license));
         $data = $this->validateOrBack([
+            'package_id' => 'nullable|integer|exists:packages,id',
             'domain' => 'required|max:191',
             'installation_id' => 'nullable|max:100',
             'fingerprint' => 'nullable|max:191',
             'starts_at' => 'required|date',
             'ends_at' => 'nullable|date',
+            'update_entitlement' => 'nullable|in:none,included,paid_upgrade',
             'offline_grace_days' => 'required|integer',
             'validation_interval_hours' => 'required|integer',
             'notes' => 'nullable',
         ], '/licenses/' . $id);
-        $openEnded = in_array($licenseType, ['perpetual', 'internal'], true);
-        $endsAt = $openEnded ? LicenseService::PERPETUAL_END : (string) ($data['ends_at'] ?? '');
-        if (!$openEnded && $endsAt === '') {
-            flash('error', 'Tanggal Berakhir Wajib', 'Isi tanggal berakhir untuk lisensi berlangganan atau trial.');
+
+        // Paket kini dapat diubah langsung dari modal edit lisensi. Model lisensi,
+        // masa berlaku, dan hak update mengikuti paket tujuan.
+        $packageId = (int) ($data['package_id'] ?? 0) ?: (int) $license['package_id'];
+        $package = Database::fetch('SELECT * FROM packages WHERE id = ? AND deleted_at IS NULL', [$packageId]);
+        if (!$package) {
+            flash('error', 'Paket Tidak Ditemukan', 'Paket tujuan tidak tersedia.');
             redirect('/licenses/' . $id);
+        }
+        $packageChanged = $packageId !== (int) $license['package_id'];
+        if ($packageChanged && $package['status'] !== 'active') {
+            flash('error', 'Paket Tidak Aktif', 'Aktifkan paket tujuan sebelum memindahkan lisensi.');
+            redirect('/licenses/' . $id);
+        }
+
+        $isInternal = (int) ($package['is_internal'] ?? 0) === 1;
+        $isTrial = (int) ($package['is_trial'] ?? 0) === 1;
+        $isPerpetualPackage = ($package['sale_model'] ?? 'subscription') === 'perpetual';
+        $licenseType = $isInternal
+            ? 'internal'
+            : ($isTrial ? 'trial' : ($isPerpetualPackage ? 'perpetual' : 'subscription'));
+        $openEnded = in_array($licenseType, ['perpetual', 'internal'], true);
+        $endsAt = $openEnded ? LicenseService::PERPETUAL_END : trim((string) ($data['ends_at'] ?? ''));
+        if (!$openEnded && $endsAt === '') {
+            // Lisensi perpetual/internal tidak punya tanggal berakhir. Saat
+            // dipindah ke paket berlangganan, pakai durasi paket sebagai default
+            // agar perubahan tidak gagal hanya karena field tanggal kosong.
+            $duration = max(1, (int) ($package['duration_days'] ?? 365));
+            $endsAt = date('Y-m-d', strtotime((string) $data['starts_at'] . ' +' . $duration . ' days'));
         }
         if (!$openEnded && $endsAt < $data['starts_at']) {
             flash('error', 'Tanggal Tidak Valid', 'Tanggal berakhir tidak boleh sebelum tanggal mulai.');
@@ -230,9 +258,39 @@ final class LicenseController extends Controller
         if (in_array($license['status'], ['suspended', 'cancelled'], true)) {
             $status = $license['status'];
         }
-        Database::transaction(function () use ($license, $data, $status, $newInstallationId, $endsAt, $licenseType): void {
+
+        $currentEntitlement = LicenseService::updateEntitlement($license);
+        $entitlement = $currentEntitlement;
+        if ($packageChanged) {
+            $default = $isInternal
+                ? 'included'
+                : ($isPerpetualPackage
+                    ? (in_array((string) ($package['perpetual_update_entitlement'] ?? ''), LicenseService::UPDATE_ENTITLEMENTS, true)
+                        ? (string) $package['perpetual_update_entitlement']
+                        : 'included')
+                    : 'included');
+            // Hak update berbayar yang sudah dibeli tetap dipertahankan.
+            $entitlement = ($currentEntitlement === 'paid_upgrade' && !$isInternal) ? 'paid_upgrade' : $default;
+        }
+        $requestedEntitlement = (string) ($data['update_entitlement'] ?? '');
+        if (in_array($requestedEntitlement, LicenseService::UPDATE_ENTITLEMENTS, true)) {
+            $entitlement = $requestedEntitlement;
+        }
+
+        $price = $isInternal
+            ? 0.0
+            : ($isPerpetualPackage
+                ? (float) $package['perpetual_price']
+                : ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']
+                    ? (float) $package['promo_price']
+                    : (float) $package['regular_price']));
+        $billingModel = $isPerpetualPackage ? 'perpetual' : 'subscription';
+
+        Database::transaction(function () use ($license, $data, $status, $newInstallationId, $endsAt, $licenseType, $package, $packageId, $packageChanged, $entitlement, $currentEntitlement, $price, $billingModel): void {
             $now = date('Y-m-d H:i:s');
             Database::update('licenses', [
+                'package_id' => $packageId,
+                'type' => $package['distribution'],
                 'license_type' => $licenseType,
                 'domain' => LicenseService::normalizeInstallationUrl((string) $data['domain']),
                 'fingerprint' => $data['fingerprint'] ?: null,
@@ -244,6 +302,17 @@ final class LicenseController extends Controller
                 'status' => $status,
                 'updated_at' => $now,
             ], 'id = ?', [(int) $license['id']]);
+
+            if ($entitlement !== $currentEntitlement) {
+                LicenseService::setUpdateEntitlement(
+                    (int) $license['id'],
+                    $entitlement,
+                    $packageChanged ? 'package_change' : 'manual',
+                    $packageChanged ? 'Sinkron dengan paket ' . $package['name'] : 'Diubah dari halaman lisensi.',
+                    Auth::id()
+                );
+            }
+
             $installationUpdate = [
                 'domain' => LicenseService::normalizeInstallationUrl((string) $data['domain']),
                 'fingerprint' => $data['fingerprint'] ?: null,
@@ -256,9 +325,56 @@ final class LicenseController extends Controller
                 $installationUpdate['installation_id'] = $newInstallationId;
             }
             Database::update('installations', $installationUpdate, 'id = ?', [(int) $license['installation_id']]);
+
+            // Jaga agar langganan yang tertaut tidak tertinggal di paket lama.
+            if ($packageChanged) {
+                $linked = Database::fetchAll(
+                    'SELECT id, package_id FROM subscriptions WHERE license_id = ? AND deleted_at IS NULL',
+                    [(int) $license['id']]
+                );
+                foreach ($linked as $subscription) {
+                    Database::update('subscriptions', [
+                        'package_id' => $packageId,
+                        'billing_model' => $billingModel,
+                        'price' => $price,
+                        'total_amount' => $price,
+                        'ends_at' => $endsAt,
+                        'updated_at' => $now,
+                    ], 'id = ?', [(int) $subscription['id']]);
+                    Database::insert('subscription_histories', [
+                        'subscription_id' => (int) $subscription['id'],
+                        'license_id' => (int) $license['id'],
+                        'action' => 'package_changed',
+                        'from_package_id' => (int) $subscription['package_id'],
+                        'to_package_id' => $packageId,
+                        'old_ends_at' => $license['ends_at'],
+                        'new_ends_at' => $endsAt,
+                        'amount' => $price,
+                        'notes' => 'Paket lisensi diubah dari halaman lisensi.',
+                        'admin_id' => Auth::id(),
+                        'created_at' => $now,
+                    ]);
+                }
+            }
         });
-        $this->audit('license.updated', 'license', $id, 'Lisensi diperbarui: ' . $license['license_number']);
-        flash('success', 'Perubahan Disimpan', 'Konfigurasi lisensi diperbarui.');
+
+        if (in_array($licenseType, ['perpetual', 'internal'], true)) {
+            // Token perpetual memuat paket/tipe. Terbitkan ulang setelah paket berubah.
+            try {
+                LicenseService::issuePerpetualToken((int) $license['id'], Auth::id());
+            } catch (\Throwable $e) {
+                error_log('Perpetual token refresh after license edit failed: ' . $e->getMessage());
+            }
+        }
+
+        $this->audit('license.updated', 'license', $id, 'Lisensi diperbarui: ' . $license['license_number'], [
+            'package_id' => $packageId,
+            'package_changed' => $packageChanged,
+            'update_entitlement' => $entitlement,
+        ]);
+        flash('success', 'Perubahan Disimpan', $packageChanged
+            ? 'Paket lisensi, masa berlaku, dan hak update sudah disinkronkan.'
+            : 'Konfigurasi lisensi diperbarui.');
         redirect('/licenses/' . $id);
     }
 

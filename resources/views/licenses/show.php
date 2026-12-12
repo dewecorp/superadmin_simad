@@ -318,7 +318,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
     'title' => 'Edit Lisensi',
     'description' => $license['license_number'],
     'size' => 'max-w-2xl',
-    'content' => App\Core\View::capture('licenses/_form', ['license' => $license, 'isEdit' => true, 'action' => url('/licenses/' . $license['id'] . '/update'), 'formId' => 'license-form-edit']),
+    'content' => App\Core\View::capture('licenses/_form', ['license' => $license, 'packages' => $packages, 'isEdit' => true, 'action' => url('/licenses/' . $license['id'] . '/update'), 'formId' => 'license-form-edit']),
     'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="license-form-edit" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan perubahan</button>',
 ]) ?>
 

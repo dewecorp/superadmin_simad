@@ -13,8 +13,8 @@ $installations = $installations ?? [];
 ?>
 <form id="<?= e($formId) ?>" action="<?= e($action ?? url('/licenses')) ?>" method="post" class="space-y-4">
     <?= csrf_field() ?>
-    <?php if (!$isEdit): ?>
     <div class="grid gap-4 sm:grid-cols-2">
+        <?php if (!$isEdit): ?>
         <div class="sm:col-span-2">
             <label for="l-customer" class="mb-1.5 block text-xs font-medium text-slate-700">Pelanggan <span class="text-rose-500">*</span></label>
             <select id="l-customer" name="customer_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
@@ -24,18 +24,20 @@ $installations = $installations ?? [];
                 <?php endforeach; ?>
             </select>
         </div>
+        <?php endif; ?>
         <div class="sm:col-span-2">
             <label for="l-package" class="mb-1.5 block text-xs font-medium text-slate-700">Paket <span class="text-rose-500">*</span></label>
             <select id="l-package" name="package_id" required class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
                 <option value="">Pilih paket aktif</option>
                 <?php foreach ($packages as $package): ?>
-                    <option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= e($package['product_name']) ?> · <?= (int) $package['duration_days'] ?> hari · <?= (float) $package['regular_price'] > 0 ? money($package['regular_price']) : 'harga belum diatur' ?></option>
+                    <?php $packageSelected = old('package_id', $isEdit ? ($license['package_id'] ?? null) : null); ?>
+                    <option value="<?= (int) $package['id'] ?>" <?= selected($packageSelected, $package['id']) ?>><?= e($package['name']) ?> — <?= e($package['product_name'] ?? '') ?> · <?= (int) $package['duration_days'] ?> hari · <?= (float) $package['regular_price'] > 0 ? money($package['regular_price']) : 'harga belum diatur' ?></option>
                 <?php endforeach; ?>
             </select>
+            <p class="mt-1 text-[10px] text-slate-400">Mengganti paket ikut menyesuaikan model lisensi, masa berlaku, dan hak update. Riwayat perubahan tetap dicatat.</p>
             <?php if (empty($packages)): ?><p class="mt-1 text-[10px] text-rose-600">Belum ada paket aktif. Aktifkan dan atur harga paket terlebih dahulu.</p><?php endif; ?>
         </div>
     </div>
-    <?php endif; ?>
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label for="l-domain" class="mb-1.5 block text-xs font-medium text-slate-700">URL SIMAD lengkap <span class="text-rose-500">*</span></label>
@@ -91,18 +93,11 @@ $installations = $installations ?? [];
             <label for="l-starts" class="mb-1.5 block text-xs font-medium text-slate-700">Mulai berlaku</label>
             <input id="l-starts" name="starts_at" type="date" required value="<?= e($license['starts_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
         </div>
-        <?php if ($isOpenEnded): ?>
-        <div>
-            <label class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
-            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">Tidak ada masa berakhir</div>
-            <p class="mt-1 text-[10px] text-slate-400">Lisensi internal dan perpetual berlaku selama status lisensi aktif.</p>
-        </div>
-        <?php else: ?>
         <div>
             <label for="l-ends" class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
-            <input id="l-ends" name="ends_at" type="date" required value="<?= e($license['ends_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <input id="l-ends" name="ends_at" type="date" value="<?= e(old('ends_at', ((string) ($license['ends_at'] ?? '') >= '9000-01-01' ? '' : ($license['ends_at'] ?? '')))) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+            <p class="mt-1 text-[10px] text-slate-400">Kosongkan untuk paket internal/perpetual atau agar mengikuti durasi paket.</p>
         </div>
-        <?php endif; ?>
         <?php endif; ?>
         <div>
             <label for="l-grace" class="mb-1.5 block text-xs font-medium text-slate-700">Toleransi offline (hari)</label>
