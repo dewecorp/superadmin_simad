@@ -46,6 +46,28 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
 </div>
 <?php endif; ?>
 
+<div class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-card">
+    <p class="text-xs font-semibold text-slate-900">Data untuk aktivasi SIMAD</p>
+    <p class="mt-1 text-[11px] text-slate-500">Pastikan nilai ini sama persis dengan yang ada di halaman Lisensi SIMAD.</p>
+    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+        <div>
+            <p class="mb-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">Installation ID</p>
+            <div class="flex items-center gap-2">
+                <code class="flex-1 break-all rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-800 ring-1 ring-slate-200"><?= e($license['installation_public_id'] ?? '') ?></code>
+                <button type="button" data-copy="<?= e($license['installation_public_id'] ?? '') ?>" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Salin</button>
+            </div>
+        </div>
+        <div>
+            <p class="mb-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">Domain</p>
+            <div class="flex items-center gap-2">
+                <code class="flex-1 break-all rounded-xl bg-slate-50 px-3 py-2 text-[11px] text-slate-800 ring-1 ring-slate-200"><?= e($license['domain'] ?? '') ?></code>
+                <button type="button" data-copy="<?= e($license['domain'] ?? '') ?>" class="rounded-xl border border-slate-200 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Salin</button>
+            </div>
+        </div>
+    </div>
+    <p class="mt-3 text-[11px] text-amber-700">Jika Installation ID di SIMAD berbeda, buat lisensi baru di Superadmin dan tempel Installation ID dari SIMAD pada field "Installation ID SIMAD".</p>
+</div>
+
 <?php if ($rotatedSecret): ?>
 <div class="mb-4 rounded-2xl border border-rose-200 bg-rose-50 p-4">
     <p class="text-xs font-semibold text-rose-900">API secret baru (hanya ditampilkan sekali)</p>

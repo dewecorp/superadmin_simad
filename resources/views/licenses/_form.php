@@ -37,13 +37,17 @@ $installations = $installations ?? [];
             <input id="l-domain" name="domain" required value="<?= e($license['domain'] ?? old('domain')) ?>" placeholder="simad.sekolah.sch.id" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
             <p class="mt-1 text-[10px] text-slate-400">Tanpa protokol. Domain harus sama saat aktivasi.</p>
         </div>
-        <?php if (!$isEdit): ?>
         <div>
-            <label for="l-installation" class="mb-1.5 block text-xs font-medium text-slate-700">ID instalasi (opsional)</label>
-            <input id="l-installation" name="installation_id" value="<?= e(old('installation_id')) ?>" placeholder="INS-2026-XXXXXXXX" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
-            <p class="mt-1 text-[10px] text-slate-400">Kosongkan untuk membuat instalasi baru.</p>
+            <label for="l-installation" class="mb-1.5 block text-xs font-medium text-slate-700">Installation ID SIMAD <span class="font-normal text-slate-400">(penting untuk sinkron)</span></label>
+            <input id="l-installation" name="installation_id" value="<?= e($license['installation_public_id'] ?? old('installation_id')) ?>" placeholder="Tempel ID dari halaman Lisensi SIMAD, contoh: INS-2026-XXXXXXXX" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm" <?= ($isEdit && !empty($license['activated_at'])) ? 'readonly' : '' ?>>
+            <p class="mt-1 text-[10px] text-slate-500">
+                <?php if ($isEdit && !empty($license['activated_at'])): ?>
+                    Installation ID terkunci karena lisensi sudah diaktivasi.
+                <?php else: ?>
+                    Jika SIMAD sudah punya Installation ID, <strong>wajib tempel di sini</strong> agar sama. Kosongkan hanya bila instalasi baru dan belum ada ID dari SIMAD.
+                <?php endif; ?>
+            </p>
         </div>
-        <?php endif; ?>
         <div>
             <label for="l-fingerprint" class="mb-1.5 block text-xs font-medium text-slate-700">Fingerprint (opsional)</label>
             <input id="l-fingerprint" name="fingerprint" value="<?= e($license['fingerprint'] ?? old('fingerprint')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">

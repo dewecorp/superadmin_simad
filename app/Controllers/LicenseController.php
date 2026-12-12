@@ -188,6 +188,7 @@ final class LicenseController extends Controller
         if (!$license) $this->abort(404, 'Lisensi tidak ditemukan.');
         $data = $this->validateOrBack([
             'domain' => 'required|max:191',
+            'installation_id' => 'nullable|max:100',
             'fingerprint' => 'nullable|max:191',
             'starts_at' => 'required|date',
             'ends_at' => 'required|date',
@@ -199,6 +200,14 @@ final class LicenseController extends Controller
             flash('error', 'Tanggal Tidak Valid', 'Tanggal berakhir tidak boleh sebelum tanggal mulai.');
             redirect('/licenses/' . $id);
         }
+        $newInstallationId = trim((string) ($data['installation_id'] ?? ''));
+        if ($newInstallationId !== '' && empty($license['activated_at'])) {
+            $conflict = Database::fetch('SELECT id FROM installations WHERE installation_id = ? AND id <> ? AND deleted_at IS NULL', [$newInstallationId, (int) $license['installation_id']]);
+            if ($conflict) {
+                flash('error', 'Installation ID Sudah Dipakai', 'Installation ID tersebut sudah digunakan instalasi lain. Gunakan ID dari SIMAD yang benar.');
+                redirect('/licenses/' . $id);
+            }
+        }
         $status = LicenseService::effectiveStatus(array_merge($license, [
             'starts_at' => $data['starts_at'],
             'ends_at' => $data['ends_at'],
@@ -207,7 +216,7 @@ final class LicenseController extends Controller
         if (in_array($license['status'], ['suspended', 'cancelled'], true)) {
             $status = $license['status'];
         }
-        Database::transaction(function () use ($license, $data, $status): void {
+        Database::transaction(function () use ($license, $data, $status, $newInstallationId): void {
             $now = date('Y-m-d H:i:s');
             Database::update('licenses', [
                 'domain' => LicenseService::normalizeDomain((string) $data['domain']),
@@ -220,11 +229,15 @@ final class LicenseController extends Controller
                 'status' => $status,
                 'updated_at' => $now,
             ], 'id = ?', [(int) $license['id']]);
-            Database::update('installations', [
+            $installationUpdate = [
                 'domain' => LicenseService::normalizeDomain((string) $data['domain']),
                 'fingerprint' => $data['fingerprint'] ?: null,
                 'updated_at' => $now,
-            ], 'id = ?', [(int) $license['installation_id']]);
+            ];
+            if ($newInstallationId !== '' && empty($license['activated_at'])) {
+                $installationUpdate['installation_id'] = $newInstallationId;
+            }
+            Database::update('installations', $installationUpdate, 'id = ?', [(int) $license['installation_id']]);
         });
         $this->audit('license.updated', 'license', $id, 'Lisensi diperbarui: ' . $license['license_number']);
         flash('success', 'Perubahan Disimpan', 'Konfigurasi lisensi diperbarui.');

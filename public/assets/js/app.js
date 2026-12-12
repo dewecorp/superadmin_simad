@@ -185,16 +185,41 @@
         });
     }
 
+    function copyText(value) {
+        if (navigator.clipboard && window.isSecureContext) {
+            return navigator.clipboard.writeText(value);
+        }
+        return new Promise((resolve, reject) => {
+            const textarea = document.createElement('textarea');
+            textarea.value = value;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.left = '-9999px';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            textarea.setSelectionRange(0, value.length);
+            try {
+                const ok = document.execCommand('copy');
+                document.body.removeChild(textarea);
+                ok ? resolve() : reject(new Error('copy failed'));
+            } catch (error) {
+                document.body.removeChild(textarea);
+                reject(error);
+            }
+        });
+    }
+
     function initCopyButtons() {
         $$('[data-copy]').forEach((button) => {
             button.addEventListener('click', async () => {
                 const value = button.dataset.copy || '';
                 try {
-                    await navigator.clipboard.writeText(value);
+                    await copyText(value);
                     const Toast = Swal.mixin({ toast: true, position: 'top-end', showConfirmButton: false, timer: 1600, timerProgressBar: true });
                     Toast.fire({ icon: 'success', title: 'Disalin ke clipboard' });
                 } catch (error) {
-                    Swal.fire({ icon: 'error', title: 'Gagal menyalin', text: 'Browser menolak akses clipboard.' });
+                    Swal.fire({ icon: 'error', title: 'Gagal menyalin', text: 'Browser menolak akses clipboard. Salin manual: ' + value });
                 }
             });
         });

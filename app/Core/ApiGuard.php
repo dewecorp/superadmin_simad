@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Services\SigningService;
+
 use PDOException;
 
 final class ApiGuard
@@ -70,11 +72,17 @@ final class ApiGuard
 
     public static function signedJson(array $data, string $secret, int $status = 200): never
     {
-        $body = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-        $signature = hash_hmac('sha256', $body ?: '', $secret);
+        $body = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+        $signature = hash_hmac('sha256', $body, $secret);
         http_response_code($status);
         header('Content-Type: application/json; charset=utf-8');
         header('X-Signature-Response: ' . $signature);
+        // Ed25519 signature allows clients to verify before they know the HMAC secret (e.g. activation).
+        if (SigningService::isConfigured(SigningService::LICENSE)) {
+            header('X-Signature-Ed25519: ' . SigningService::sign($body, SigningService::LICENSE));
+            header('X-Signature-Key-Id: ' . SigningService::keyId(SigningService::LICENSE));
+            header('X-Signature-Algorithm: ed25519');
+        }
         header('X-Content-Type-Options: nosniff');
         echo $body;
         exit;
