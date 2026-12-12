@@ -20,10 +20,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[900px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aktor</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Entitas</th><th class="px-4 py-3">Deskripsi</th><th class="px-4 py-3">IP</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Aktor</th><th class="px-4 py-3">Aksi</th><th class="px-4 py-3">Entitas</th><th class="px-4 py-3">Deskripsi</th><th class="px-4 py-3">IP</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($logs as $log): ?>
+                <?php foreach ($logs as $index => $log): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="whitespace-nowrap px-4 py-3 text-slate-500"><?= e(datetime_id($log['created_at'])) ?></td>
                     <td class="px-4 py-3 text-slate-700"><?= e($log['admin_name'] ?: ($log['actor_name'] ?: 'Sistem')) ?></td>
                     <td class="px-4 py-3"><span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[10px] text-slate-600"><?= e($log['action']) ?></span></td>

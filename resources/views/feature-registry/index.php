@@ -53,10 +53,11 @@ $canSync = Auth::can('catalog.sync');
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[980px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Kode fitur</th><th class="px-4 py-3">Nama & deskripsi</th><th class="px-4 py-3">Kategori / modul</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Kode fitur</th><th class="px-4 py-3">Nama & deskripsi</th><th class="px-4 py-3">Kategori / modul</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($features as $feature): ?>
+                <?php foreach ($features as $index => $feature): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><span class="font-mono text-[11px] font-semibold text-navy-900"><?= e($feature['code']) ?></span><p class="mt-0.5 text-[10px] text-slate-400">Terakhir terlihat <?= e($feature['last_seen_at'] ? date_id($feature['last_seen_at']) : '—') ?></p></td>
                     <td class="px-4 py-3"><p class="font-medium text-slate-800"><?= e($feature['name']) ?></p><p class="mt-0.5 max-w-[340px] text-[10px] leading-relaxed text-slate-400"><?= e($feature['description'] ?: 'Tanpa deskripsi') ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><p><?= e($feature['category'] ?: '—') ?></p><p class="text-[10px] text-slate-400"><?= e($feature['module'] ?: '—') ?></p></td>
@@ -90,10 +91,11 @@ $canSync = Auth::can('catalog.sync');
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[760px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Manifest</th><th class="px-4 py-3">Diterima</th><th class="px-4 py-3">Baru</th><th class="px-4 py-3">Diperbarui</th><th class="px-4 py-3">IP</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Waktu</th><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Manifest</th><th class="px-4 py-3">Diterima</th><th class="px-4 py-3">Baru</th><th class="px-4 py-3">Diperbarui</th><th class="px-4 py-3">IP</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($syncLogs as $log): ?>
+                <?php foreach ($syncLogs as $index => $log): ?>
                 <tr>
+                    <td class="px-4 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= e(datetime_id($log['received_at'])) ?></td>
                     <td class="px-4 py-3"><p class="font-medium text-slate-700"><?= e($log['installation_name'] ?: $log['public_id']) ?></p><p class="text-[10px] text-slate-400"><?= e($log['customer_name'] ?: '—') ?></p></td>
                     <td class="px-4 py-3 font-mono text-[10px] text-slate-500"><?= e($log['manifest_version'] ?: '—') ?></td>

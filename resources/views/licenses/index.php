@@ -46,11 +46,12 @@
     <div class="overflow-x-auto">
         <table class="w-full min-w-[950px] text-left text-xs">
             <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500">
-                <tr><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Domain</th><th class="px-4 py-3">Berakhir</th><th class="px-4 py-3">Validasi 7h</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                <tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Domain</th><th class="px-4 py-3">Berakhir</th><th class="px-4 py-3">Validasi 7h</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($licenses as $license): ?>
+                <?php foreach ($licenses as $index => $license): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3">
                         <a href="<?= e(url('/licenses/' . $license['id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($license['license_number']) ?></a>
                         <p class="text-[10px] text-slate-400"><?= $license['type'] === 'cloud' ? 'Cloud' : 'Self-Hosted' ?><?= $license['activated_at'] ? ' · aktivasi ' . e(date_id($license['activated_at'])) : ' · belum aktivasi' ?></p>

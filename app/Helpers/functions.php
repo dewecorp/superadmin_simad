@@ -272,3 +272,13 @@ if (!function_exists('query_string')) {
         return $query ? '?' . http_build_query($query) : '';
     }
 }
+
+if (!function_exists('row_number')) {
+    /**
+     * Nomor urut baris tabel yang mengikuti halaman (offset pagination).
+     */
+    function row_number(array $meta = [], int $index = 0): int
+    {
+        return max(0, (int) ($meta['offset'] ?? 0)) + $index + 1;
+    }
+}

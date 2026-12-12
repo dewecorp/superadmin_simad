@@ -74,10 +74,11 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[900px] text-left text-xs">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="px-5 py-3">Instalasi</th><th class="px-5 py-3">Pelanggan</th><th class="px-5 py-3">Target</th><th class="px-5 py-3">Percobaan</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Diperbarui</th></tr></thead>
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-12 px-5 py-3">No</th><th class="px-5 py-3">Instalasi</th><th class="px-5 py-3">Pelanggan</th><th class="px-5 py-3">Target</th><th class="px-5 py-3">Percobaan</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Diperbarui</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($deployments as $deployment): ?>
+                <?php foreach ($deployments as $index => $deployment): ?>
                 <tr>
+                    <td class="px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-5 py-3"><p class="font-medium text-slate-700"><?= e($deployment['installation_name']) ?></p><p class="text-[10px] text-slate-400"><?= e($deployment['domain']) ?></p></td>
                     <td class="px-5 py-3 text-slate-600"><?= e($deployment['customer_name']) ?></td>
                     <td class="px-5 py-3 font-mono text-[11px] text-slate-500"><?= e($deployment['target_version']) ?></td>

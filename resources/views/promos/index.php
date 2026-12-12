@@ -26,10 +26,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Diskon</th><th class="px-4 py-3">Periode</th><th class="px-4 py-3">Kuota</th><th class="px-4 py-3">Pemakaian</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Diskon</th><th class="px-4 py-3">Periode</th><th class="px-4 py-3">Kuota</th><th class="px-4 py-3">Pemakaian</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($promotions as $promo): ?>
+                <?php foreach ($promotions as $index => $promo): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-700"><?= e($promo['code']) ?></span></td>
                     <td class="px-4 py-3"><p class="max-w-[180px] truncate text-slate-700"><?= e($promo['name']) ?></p><p class="text-[10px] text-slate-400"><?= e($promo['package_name'] ?: 'Semua paket') ?><?= $promo['eligible_type'] ? ' · ' . ($promo['eligible_type'] === 'foundation' ? 'Yayasan' : 'Madrasah') : '' ?></p></td>
                     <td class="px-4 py-3 text-slate-700"><?= $promo['discount_type'] === 'percent' ? (float) $promo['discount_value'] . '%' : money($promo['discount_value']) ?><?php if ((float) $promo['min_amount'] > 0): ?><p class="text-[10px] text-slate-400">min <?= money($promo['min_amount']) ?></p><?php endif; ?></td>

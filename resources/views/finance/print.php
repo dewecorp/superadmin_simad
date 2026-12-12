@@ -29,6 +29,7 @@ $logo = BrandingLogo::displayUrl();
         th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 8px 6px; }
         td { padding: 10px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
         .right { text-align: right; }
+        .no { width: 32px; }
         .totals { margin-left: auto; max-width: 300px; margin-top: 18px; }
         .totals div { display: flex; justify-content: space-between; padding: 6px 0; }
         .totals .grand { border-top: 1px solid #e2e8f0; margin-top: 6px; padding-top: 10px; font-size: 16px; font-weight: 700; }
@@ -79,10 +80,10 @@ $logo = BrandingLogo::displayUrl();
     </div>
 
     <table>
-        <thead><tr><th>Deskripsi</th><th class="right">Qty</th><th class="right">Harga</th><th class="right">Jumlah</th></tr></thead>
+        <thead><tr><th class="no">No</th><th>Deskripsi</th><th class="right">Qty</th><th class="right">Harga</th><th class="right">Jumlah</th></tr></thead>
         <tbody>
-        <?php foreach ($items as $item): ?>
-            <tr><td><?= e($item['description']) ?></td><td class="right"><?= (int) $item['quantity'] ?></td><td class="right"><?= money($item['unit_price']) ?></td><td class="right"><?= money($item['amount']) ?></td></tr>
+        <?php foreach ($items as $index => $item): ?>
+            <tr><td><?= $index + 1 ?></td><td><?= e($item['description']) ?></td><td class="right"><?= (int) $item['quantity'] ?></td><td class="right"><?= money($item['unit_price']) ?></td><td class="right"><?= money($item['amount']) ?></td></tr>
         <?php endforeach; ?>
         </tbody>
     </table>

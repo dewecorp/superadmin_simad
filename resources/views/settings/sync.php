@@ -104,15 +104,16 @@ $currentVersion = (int) $config['version'];
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1180px] text-left text-xs">
             <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500">
-                <tr><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket / lisensi</th><th class="px-4 py-3">Versi config</th><th class="px-4 py-3">Manifest terakhir</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
+                <tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket / lisensi</th><th class="px-4 py-3">Versi config</th><th class="px-4 py-3">Manifest terakhir</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr>
             </thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($installations as $installation): ?>
+                <?php foreach ($installations as $index => $installation): ?>
                 <?php
                 $installedVersion = $installation['feature_config_version'] !== null ? (int) $installation['feature_config_version'] : null;
                 $versionState = $installedVersion === null ? 'never' : ($installedVersion >= $currentVersion ? 'current' : 'stale');
                 ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-4 py-3">
                         <p class="font-medium text-slate-800"><?= e($installation['name']) ?></p>
                         <p class="mt-0.5 font-mono text-[10px] text-slate-400"><?= e($installation['installation_id']) ?></p>

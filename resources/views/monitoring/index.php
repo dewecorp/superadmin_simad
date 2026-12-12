@@ -41,10 +41,11 @@ $updateStatusLabels = [
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1220px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Update</th><th class="px-4 py-3">Penyimpanan</th><th class="px-4 py-3">Persetujuan</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Update</th><th class="px-4 py-3">Penyimpanan</th><th class="px-4 py-3">Persetujuan</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($installations as $installation): ?>
+                <?php foreach ($installations as $index => $installation): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/monitoring/' . $installation['id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($installation['name']) ?></a><p class="text-[10px] text-slate-400"><?= e($installation['domain']) ?></p></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $installation['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($installation['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($installation['customer_number']) ?></p></td>
                     <td class="px-4 py-3"><?php if ($installation['license_number']): ?><p class="text-slate-600"><?= e($installation['license_number']) ?></p><?= badge((string) $installation['license_status']) ?><?php else: ?><span class="text-slate-400">Tanpa lisensi</span><?php endif; ?></td>

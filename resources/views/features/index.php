@@ -28,10 +28,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Permintaan</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Modul</th><th class="px-4 py-3">Urgensi</th><th class="px-4 py-3">Estimasi</th><th class="px-4 py-3">PIC</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Permintaan</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Modul</th><th class="px-4 py-3">Urgensi</th><th class="px-4 py-3">Estimasi</th><th class="px-4 py-3">PIC</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($requests as $request): ?>
+                <?php foreach ($requests as $index => $request): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/features/' . $request['id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($request['request_number']) ?></a><p class="max-w-[220px] truncate text-[10px] text-slate-400"><?= e($request['title']) ?></p></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $request['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($request['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($request['customer_number']) ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($request['module'] ?: '—') ?></td>

@@ -28,10 +28,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Jenis</th><th class="px-4 py-3">Terbit / Jatuh Tempo</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Dibayar</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Jenis</th><th class="px-4 py-3">Terbit / Jatuh Tempo</th><th class="px-4 py-3">Total</th><th class="px-4 py-3">Dibayar</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($invoices as $invoice): ?>
+                <?php foreach ($invoices as $index => $invoice): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/finance/invoices/' . $invoice['id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($invoice['invoice_number']) ?></a><p class="text-[10px] text-slate-400"><?= $invoice['subscription_id'] ? 'Langganan' : 'Manual' ?><?= $invoice['period_start'] ? ' · ' . e(date_id($invoice['period_start'])) . '–' . e(date_id($invoice['period_end'])) : '' ?></p></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $invoice['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($invoice['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($invoice['customer_number']) ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= match($invoice['invoice_type'] ?? 'custom') { 'renewal' => 'Perpanjangan', 'new' => 'Baru', 'perpetual' => 'Jual Putus', 'update_upgrade' => 'Upgrade Update', default => 'Manual' } ?></td>

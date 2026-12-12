@@ -39,10 +39,10 @@ $remaining = max(0, (float) $invoice['total_amount'] - $paidAmount);
         </div>
         <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[500px] text-left text-xs">
-                <thead class="border-b border-slate-100 text-[10px] uppercase text-slate-400"><tr><th class="pb-2">Deskripsi</th><th class="pb-2 text-right">Qty</th><th class="pb-2 text-right">Harga</th><th class="pb-2 text-right">Jumlah</th></tr></thead>
+                <thead class="border-b border-slate-100 text-[10px] uppercase text-slate-400"><tr><th class="w-10 pb-2">No</th><th class="pb-2">Deskripsi</th><th class="pb-2 text-right">Qty</th><th class="pb-2 text-right">Harga</th><th class="pb-2 text-right">Jumlah</th></tr></thead>
                 <tbody class="divide-y divide-slate-50">
-                    <?php foreach ($items as $item): ?>
-                    <tr><td class="py-2.5 text-slate-700"><?= e($item['description']) ?></td><td class="py-2.5 text-right text-slate-500"><?= (int) $item['quantity'] ?></td><td class="py-2.5 text-right text-slate-500"><?= money($item['unit_price']) ?></td><td class="py-2.5 text-right font-medium text-slate-700"><?= money($item['amount']) ?></td></tr>
+                    <?php foreach ($items as $index => $item): ?>
+                    <tr><td class="py-2.5 text-slate-400"><?= $index + 1 ?></td><td class="py-2.5 text-slate-700"><?= e($item['description']) ?></td><td class="py-2.5 text-right text-slate-500"><?= (int) $item['quantity'] ?></td><td class="py-2.5 text-right text-slate-500"><?= money($item['unit_price']) ?></td><td class="py-2.5 text-right font-medium text-slate-700"><?= money($item['amount']) ?></td></tr>
                     <?php endforeach; ?>
                 </tbody>
             </table>

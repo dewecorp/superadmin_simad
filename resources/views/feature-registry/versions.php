@@ -11,10 +11,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[900px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Checksum SHA-256</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Entri fitur</th><th class="px-4 py-3">Alasan</th><th class="px-4 py-3">Dibuat oleh</th><th class="px-4 py-3">Waktu</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Checksum SHA-256</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Entri fitur</th><th class="px-4 py-3">Alasan</th><th class="px-4 py-3">Dibuat oleh</th><th class="px-4 py-3">Waktu</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($versions as $version): ?>
+                <?php foreach ($versions as $index => $version): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><span class="inline-flex rounded-lg bg-navy-900 px-2.5 py-1 text-[11px] font-semibold text-white">v<?= (int) $version['version'] ?></span></td>
                     <td class="px-4 py-3 font-mono text-[10px] text-slate-500"><?= e($version['checksum']) ?></td>
                     <td class="px-4 py-3 text-slate-600"><?= (int) $version['package_count'] ?></td>

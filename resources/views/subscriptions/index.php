@@ -27,10 +27,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Langganan</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Periode</th><th class="px-4 py-3">Nilai</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Langganan</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Periode</th><th class="px-4 py-3">Nilai</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($subscriptions as $subscription): ?>
+                <?php foreach ($subscriptions as $index => $subscription): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><p class="font-medium text-slate-800"><?= e($subscription['subscription_number']) ?></p><p class="text-[10px] text-slate-400"><?= $subscription['license_number'] ? 'Lisensi ' . e($subscription['license_number']) : 'Tanpa lisensi' ?></p></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $subscription['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($subscription['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($subscription['customer_number']) ?></p></td>
                     <td class="px-4 py-3 text-slate-600"><?= e($subscription['package_name']) ?></td>

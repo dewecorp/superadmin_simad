@@ -36,11 +36,12 @@ $roleNames = static function (array $roles, array $selected): string {
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[950px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Username</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Peran</th><th class="px-4 py-3">Login terakhir</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Username</th><th class="px-4 py-3">Email</th><th class="px-4 py-3">Peran</th><th class="px-4 py-3">Login terakhir</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($admins as $row): ?>
+                <?php foreach ($admins as $index => $row): ?>
                 <?php $selectedRoles = array_values(array_filter(array_map('intval', explode(',', (string) ($row['role_ids'] ?? ''))))); ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><div class="flex items-center gap-2"><div class="grid h-8 w-8 shrink-0 place-items-center overflow-hidden rounded-full bg-gradient-to-br from-emerald-300 to-teal-400 text-[10px] font-bold text-navy-950 ring-1 ring-slate-200"><?php if (!empty($avatarUrls[$row['id']])): ?><img src="<?= e($avatarUrls[$row['id']]) ?>" alt="Foto <?= e($row['name']) ?>" class="h-full w-full object-cover"><?php else: ?><?= e(initials($row['name'])) ?><?php endif; ?></div><div><p class="font-medium text-slate-700"><?= e($row['name']) ?><?= (int) $row['id'] === (int) ($self['id'] ?? 0) ? ' <span class="text-[10px] font-normal text-slate-400">(Anda)</span>' : '' ?></p><p class="text-[10px] text-slate-400"><?= e($row['phone'] ?: '—') ?></p></div></div></td>
                     <td class="px-4 py-3 font-mono text-[11px] text-slate-600"><?= e($row['username']) ?></td>
                     <td class="px-4 py-3 text-slate-600"><?= e($row['email']) ?></td>

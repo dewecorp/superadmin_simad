@@ -24,10 +24,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Pembayaran</th><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Nominal</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Pembayaran</th><th class="px-4 py-3">Invoice</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Nominal</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($payments as $payment): ?>
+                <?php foreach ($payments as $index => $payment): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><p class="font-medium text-slate-800"><?= e($payment['payment_number']) ?></p><p class="text-[10px] text-slate-400"><?= e($payment['method'] === 'bank_transfer' ? 'Transfer bank' : $payment['method']) ?><?= $payment['reference'] ? ' · ' . e($payment['reference']) : '' ?></p>
                         <?php if (!empty($proofs[(int) $payment['id']])): ?><div class="mt-1 flex flex-wrap gap-1"><?php foreach ($proofs[(int) $payment['id']] as $proof): ?><a href="<?= e(url('/finance/proofs/' . $proof['id'])) ?>" target="_blank" rel="noopener" class="inline-flex items-center gap-1 text-[10px] font-medium text-navy-700 hover:underline"><i data-lucide="paperclip" class="h-3 w-3"></i><?= e($proof['original_name']) ?></a><?php endforeach; ?></div><?php endif; ?>
                     </td>

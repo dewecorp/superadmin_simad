@@ -18,10 +18,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[800px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Madrasah</th><th class="px-4 py-3">NPSN</th><th class="px-4 py-3">Jenjang</th><th class="px-4 py-3">Yayasan</th><th class="px-4 py-3">Kontak</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Madrasah</th><th class="px-4 py-3">NPSN</th><th class="px-4 py-3">Jenjang</th><th class="px-4 py-3">Yayasan</th><th class="px-4 py-3">Kontak</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($institutions as $institution): ?>
+                <?php foreach ($institutions as $index => $institution): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $institution['customer_id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($institution['name']) ?></a><p class="text-[10px] text-slate-400"><?= e($institution['customer_number']) ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($institution['npsn'] ?: '—') ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($institution['level'] ?: '—') ?></td>

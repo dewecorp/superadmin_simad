@@ -56,6 +56,7 @@
             <table class="w-full min-w-[850px] text-left text-xs">
                 <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500">
                     <tr>
+                        <th class="w-12 px-4 py-3 font-semibold">No</th>
                         <th class="px-4 py-3 font-semibold">Pelanggan</th>
                         <th class="px-4 py-3 font-semibold">Jenis / Jenjang</th>
                         <th class="px-4 py-3 font-semibold">Kontak</th>
@@ -66,8 +67,9 @@
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-50">
-                    <?php foreach ($customers as $customer): ?>
+                    <?php foreach ($customers as $index => $customer): ?>
                     <tr class="hover:bg-slate-50/60">
+                        <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                         <td class="px-4 py-3">
                             <div class="flex items-center gap-2.5">
                                 <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-navy-50 text-[10px] font-semibold text-navy-800"><?= e(initials($customer['name'])) ?></div>

@@ -27,6 +27,7 @@ $logo = BrandingLogo::displayUrl();
         th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 7px 6px; }
         td { padding: 8px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
         .right { text-align: right; }
+        .no { width: 32px; }
         .brand { display: flex; align-items: center; gap: 12px; }
         .logo { width: 40px; height: 40px; border-radius: 11px; overflow: hidden; border: 1px solid #e2e8f0; background: #fff; }
         .logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
@@ -68,26 +69,26 @@ $logo = BrandingLogo::displayUrl();
 
     <h2>Pendapatan per bulan</h2>
     <table>
-        <thead><tr><th>Bulan</th><th class="right">Total</th></tr></thead>
-        <tbody><?php foreach ($monthly as $row): ?><tr><td><?= e(date_id($row['ym'] . '-01', 'F Y')) ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$monthly): ?><tr><td colspan="2" class="muted">Tidak ada data.</td></tr><?php endif; ?></tbody>
+        <thead><tr><th class="no">No</th><th>Bulan</th><th class="right">Total</th></tr></thead>
+        <tbody><?php foreach ($monthly as $index => $row): ?><tr><td><?= $index + 1 ?></td><td><?= e(date_id($row['ym'] . '-01', 'F Y')) ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$monthly): ?><tr><td colspan="3" class="muted">Tidak ada data.</td></tr><?php endif; ?></tbody>
     </table>
 
     <h2>Status lisensi</h2>
     <table>
-        <thead><tr><th>Status</th><th class="right">Jumlah</th></tr></thead>
-        <tbody><?php foreach ($licenseStatus as $row): ?><tr><td><span class="badge"><?= e(status_label((string) $row['label'])) ?></span></td><td class="right"><?= (int) $row['total'] ?></td></tr><?php endforeach; ?><?php if (!$licenseStatus): ?><tr><td colspan="2" class="muted">Tidak ada lisensi.</td></tr><?php endif; ?></tbody>
+        <thead><tr><th class="no">No</th><th>Status</th><th class="right">Jumlah</th></tr></thead>
+        <tbody><?php foreach ($licenseStatus as $index => $row): ?><tr><td><?= $index + 1 ?></td><td><span class="badge"><?= e(status_label((string) $row['label'])) ?></span></td><td class="right"><?= (int) $row['total'] ?></td></tr><?php endforeach; ?><?php if (!$licenseStatus): ?><tr><td colspan="3" class="muted">Tidak ada lisensi.</td></tr><?php endif; ?></tbody>
     </table>
 
     <h2>Tunggakan jatuh tempo</h2>
     <table>
-        <thead><tr><th>Umur</th><th class="right">Invoice</th><th class="right">Total</th></tr></thead>
-        <tbody><?php foreach ($aging as $row): ?><tr><td><?= e($row['bucket']) ?> hari</td><td class="right"><?= (int) $row['total_invoices'] ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$aging): ?><tr><td colspan="3" class="muted">Tidak ada tunggakan.</td></tr><?php endif; ?></tbody>
+        <thead><tr><th class="no">No</th><th>Umur</th><th class="right">Invoice</th><th class="right">Total</th></tr></thead>
+        <tbody><?php foreach ($aging as $index => $row): ?><tr><td><?= $index + 1 ?></td><td><?= e($row['bucket']) ?> hari</td><td class="right"><?= (int) $row['total_invoices'] ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$aging): ?><tr><td colspan="4" class="muted">Tidak ada tunggakan.</td></tr><?php endif; ?></tbody>
     </table>
 
     <h2>Pelanggan teratas</h2>
     <table>
-        <thead><tr><th>Pelanggan</th><th class="right">Pembayaran</th><th class="right">Total</th></tr></thead>
-        <tbody><?php foreach ($topCustomers as $row): ?><tr><td><?= e($row['name']) ?></td><td class="right"><?= (int) $row['payments'] ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$topCustomers): ?><tr><td colspan="3" class="muted">Tidak ada data.</td></tr><?php endif; ?></tbody>
+        <thead><tr><th class="no">No</th><th>Pelanggan</th><th class="right">Pembayaran</th><th class="right">Total</th></tr></thead>
+        <tbody><?php foreach ($topCustomers as $index => $row): ?><tr><td><?= $index + 1 ?></td><td><?= e($row['name']) ?></td><td class="right"><?= (int) $row['payments'] ?></td><td class="right"><?= money($row['total']) ?></td></tr><?php endforeach; ?><?php if (!$topCustomers): ?><tr><td colspan="4" class="muted">Tidak ada data.</td></tr><?php endif; ?></tbody>
     </table>
 
     <p class="muted" style="margin-top:24px;font-size:10px">Dicetak <?= e(datetime_id(date('Y-m-d H:i:s'))) ?>. Pendapatan dihitung hanya dari pembayaran terverifikasi.</p>

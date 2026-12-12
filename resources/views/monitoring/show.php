@@ -123,10 +123,10 @@ $canManage = Auth::can('monitoring.manage');
     <?php if ($policyHistories): ?>
     <div class="mt-4 overflow-x-auto border-t border-slate-100 pt-3">
         <table class="w-full min-w-[620px] text-left text-[11px]">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="py-1.5">Waktu</th><th class="py-1.5">Lama</th><th class="py-1.5">Baru</th><th class="py-1.5">Pin</th><th class="py-1.5">Oleh</th></tr></thead>
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-8 py-1.5">No</th><th class="py-1.5">Waktu</th><th class="py-1.5">Lama</th><th class="py-1.5">Baru</th><th class="py-1.5">Pin</th><th class="py-1.5">Oleh</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-            <?php foreach ($policyHistories as $history): ?>
-                <tr><td class="py-1.5 text-slate-500"><?= e(datetime_id($history['created_at'])) ?></td><td class="py-1.5"><?= e($history['old_policy'] ?? '—') ?></td><td class="py-1.5 font-medium text-slate-700"><?= e($history['new_policy']) ?></td><td class="py-1.5"><?= e($history['new_pinned_version'] ?: '—') ?></td><td class="py-1.5 text-slate-500"><?= e($history['admin_name'] ?: 'Sistem') ?></td></tr>
+            <?php foreach ($policyHistories as $index => $history): ?>
+                <tr><td class="py-1.5 text-slate-400"><?= $index + 1 ?></td><td class="py-1.5 text-slate-500"><?= e(datetime_id($history['created_at'])) ?></td><td class="py-1.5"><?= e($history['old_policy'] ?? '—') ?></td><td class="py-1.5 font-medium text-slate-700"><?= e($history['new_policy']) ?></td><td class="py-1.5"><?= e($history['new_pinned_version'] ?: '—') ?></td><td class="py-1.5 text-slate-500"><?= e($history['admin_name'] ?: 'Sistem') ?></td></tr>
             <?php endforeach; ?>
             </tbody>
         </table>
@@ -192,10 +192,11 @@ $canManage = Auth::can('monitoring.manage');
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[900px] text-left text-xs">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">PHP</th><th class="px-5 py-3">Penyimpanan</th><th class="px-5 py-3">Backup</th><th class="px-5 py-3">Lisensi</th><th class="px-5 py-3">Update</th><th class="px-5 py-3">IP</th></tr></thead>
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-12 px-5 py-3">No</th><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">PHP</th><th class="px-5 py-3">Penyimpanan</th><th class="px-5 py-3">Backup</th><th class="px-5 py-3">Lisensi</th><th class="px-5 py-3">Update</th><th class="px-5 py-3">IP</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($heartbeats as $heartbeat): ?>
+                <?php foreach ($heartbeats as $index => $heartbeat): ?>
                 <tr>
+                    <td class="px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e(datetime_id($heartbeat['received_at'])) ?></td>
                     <td class="px-5 py-3 text-slate-600"><?= e($heartbeat['app_version'] ?: '—') ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['php_version'] ?: '—') ?></td>
@@ -219,10 +220,11 @@ $canManage = Auth::can('monitoring.manage');
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[820px] text-left text-xs">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Aksi</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">Tanda tangan</th><th class="px-5 py-3">Health</th><th class="px-5 py-3">Pesan</th></tr></thead>
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-12 px-5 py-3">No</th><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Aksi</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">Tanda tangan</th><th class="px-5 py-3">Health</th><th class="px-5 py-3">Pesan</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-            <?php foreach ($clientEvents as $event): ?>
+            <?php foreach ($clientEvents as $index => $event): ?>
                 <tr>
+                    <td class="px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e(datetime_id($event['created_at'])) ?></td>
                     <td class="px-5 py-3 text-slate-600"><?= e(ucfirst($event['action'])) ?></td>
                     <td class="px-5 py-3"><?= badge((string) $event['status']) ?></td>

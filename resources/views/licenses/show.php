@@ -260,10 +260,10 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
         <?php if ($upgradePurchases): ?>
         <div class="mt-4 overflow-x-auto border-t border-slate-100 pt-3">
             <table class="w-full text-left text-[11px]">
-                <thead class="text-[10px] uppercase text-slate-400"><tr><th class="py-1.5">Upgrade</th><th class="py-1.5">Versi</th><th class="py-1.5">Status</th><th class="py-1.5 text-right">Invoice</th></tr></thead>
+                <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-8 py-1.5">No</th><th class="py-1.5">Upgrade</th><th class="py-1.5">Versi</th><th class="py-1.5">Status</th><th class="py-1.5 text-right">Invoice</th></tr></thead>
                 <tbody class="divide-y divide-slate-50">
-                <?php foreach ($upgradePurchases as $purchase): ?>
-                    <tr><td class="py-1.5 font-mono text-[10px] text-slate-500"><?= e($purchase['purchase_number']) ?></td><td class="py-1.5">v<?= e($purchase['to_version']) ?></td><td class="py-1.5"><?= badge($purchase['status']) ?></td><td class="py-1.5 text-right"><?= $purchase['invoice_id'] ? '<a class="text-navy-700 hover:underline" href="' . e(url('/finance/invoices/' . $purchase['invoice_id'])) . '">Lihat</a>' : '—' ?></td></tr>
+                <?php foreach ($upgradePurchases as $index => $purchase): ?>
+                    <tr><td class="py-1.5 text-slate-400"><?= $index + 1 ?></td><td class="py-1.5 font-mono text-[10px] text-slate-500"><?= e($purchase['purchase_number']) ?></td><td class="py-1.5">v<?= e($purchase['to_version']) ?></td><td class="py-1.5"><?= badge($purchase['status']) ?></td><td class="py-1.5 text-right"><?= $purchase['invoice_id'] ? '<a class="text-navy-700 hover:underline" href="' . e(url('/finance/invoices/' . $purchase['invoice_id'])) . '">Lihat</a>' : '—' ?></td></tr>
                 <?php endforeach; ?>
                 </tbody>
             </table>
@@ -295,8 +295,8 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
     </div>
     <div data-panel="validations" class="p-4">
         <?php if (empty($validations)): ?><p class="py-4 text-center text-xs text-slate-400">Belum ada riwayat validasi.</p><?php else: ?>
-        <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-left text-xs"><thead class="text-[10px] uppercase text-slate-400"><tr><th class="pb-2">Waktu</th><th class="pb-2">Status</th><th class="pb-2">Kode</th><th class="pb-2">Domain</th><th class="pb-2">Versi</th><th class="pb-2">IP</th><th class="pb-2">Pesan</th></tr></thead><tbody class="divide-y divide-slate-50">
-            <?php foreach ($validations as $row): ?><tr><td class="py-2.5 text-slate-500"><?= e(datetime_id($row['created_at'])) ?></td><td class="py-2.5"><?= badge($row['status']) ?></td><td class="py-2.5"><code class="text-[10px] text-slate-600"><?= e($row['response_code']) ?></code></td><td class="py-2.5 text-slate-500"><?= e($row['domain'] ?: '—') ?></td><td class="py-2.5 text-slate-500"><?= e($row['app_version'] ?: '—') ?></td><td class="py-2.5 text-slate-500"><?= e($row['ip_address'] ?: '—') ?></td><td class="py-2.5 text-slate-600"><?= e($row['message'] ?: '—') ?></td></tr><?php endforeach; ?>
+        <div class="overflow-x-auto"><table class="w-full min-w-[700px] text-left text-xs"><thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-10 pb-2">No</th><th class="pb-2">Waktu</th><th class="pb-2">Status</th><th class="pb-2">Kode</th><th class="pb-2">Domain</th><th class="pb-2">Versi</th><th class="pb-2">IP</th><th class="pb-2">Pesan</th></tr></thead><tbody class="divide-y divide-slate-50">
+            <?php foreach ($validations as $index => $row): ?><tr><td class="py-2.5 text-slate-400"><?= $index + 1 ?></td><td class="py-2.5 text-slate-500"><?= e(datetime_id($row['created_at'])) ?></td><td class="py-2.5"><?= badge($row['status']) ?></td><td class="py-2.5"><code class="text-[10px] text-slate-600"><?= e($row['response_code']) ?></code></td><td class="py-2.5 text-slate-500"><?= e($row['domain'] ?: '—') ?></td><td class="py-2.5 text-slate-500"><?= e($row['app_version'] ?: '—') ?></td><td class="py-2.5 text-slate-500"><?= e($row['ip_address'] ?: '—') ?></td><td class="py-2.5 text-slate-600"><?= e($row['message'] ?: '—') ?></td></tr><?php endforeach; ?>
         </tbody></table></div>
         <?php endif; ?>
     </div>

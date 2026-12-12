@@ -48,10 +48,11 @@
         <?php else: ?>
         <div class="overflow-x-auto">
             <table class="w-full min-w-[600px] text-left text-xs">
-                <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-2.5">Madrasah</th><th class="px-4 py-2.5">NPSN</th><th class="px-4 py-2.5">Jenjang</th><th class="px-4 py-2.5">Status</th><th class="px-4 py-2.5 text-right">Aksi</th></tr></thead>
+                <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-2.5">No</th><th class="px-4 py-2.5">Madrasah</th><th class="px-4 py-2.5">NPSN</th><th class="px-4 py-2.5">Jenjang</th><th class="px-4 py-2.5">Status</th><th class="px-4 py-2.5 text-right">Aksi</th></tr></thead>
                 <tbody class="divide-y divide-slate-50">
-                    <?php foreach ($members as $member): ?>
+                    <?php foreach ($members as $index => $member): ?>
                     <tr>
+                        <td class="px-4 py-3 text-slate-400"><?= $index + 1 ?></td>
                         <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $member['customer_id'])) ?>" class="font-medium text-slate-800 hover:text-navy-700"><?= e($member['name']) ?></a><p class="text-[10px] text-slate-400"><?= e($member['customer_number']) ?></p></td>
                         <td class="px-4 py-3 text-slate-500"><?= e($member['npsn'] ?: '—') ?></td>
                         <td class="px-4 py-3 text-slate-500"><?= e($member['level'] ?: '—') ?></td>

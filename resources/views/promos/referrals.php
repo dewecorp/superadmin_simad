@@ -25,10 +25,11 @@
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[950px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Pereferensi</th><th class="px-4 py-3">Direferensikan</th><th class="px-4 py-3">Insentif</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Dibuat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Kode</th><th class="px-4 py-3">Pereferensi</th><th class="px-4 py-3">Direferensikan</th><th class="px-4 py-3">Insentif</th><th class="px-4 py-3">Status</th><th class="px-4 py-3">Dibuat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
-                <?php foreach ($referrals as $referral): ?>
+                <?php foreach ($referrals as $index => $referral): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3"><span class="rounded-lg bg-slate-100 px-2 py-1 font-mono text-[11px] font-semibold text-slate-700"><?= e($referral['code']) ?></span></td>
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $referral['referrer_customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($referral['referrer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($referral['referrer_number']) ?></p></td>
                     <td class="px-4 py-3"><?php if ($referral['referred_customer_id']): ?><a href="<?= e(url('/customers/' . $referral['referred_customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($referral['referred_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($referral['referred_number']) ?></p><?php else: ?><span class="text-slate-400">Belum ada</span><?php endif; ?></td>
