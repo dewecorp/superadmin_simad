@@ -168,7 +168,7 @@ final class UpdateController extends Controller
         );
         $packages = Database::fetchAll(
             "SELECT p.id, p.code, p.name, p.distribution FROM packages p
-             WHERE p.deleted_at IS NULL AND p.status = 'active' ORDER BY p.name"
+             WHERE p.deleted_at IS NULL AND p.status = 'active' AND p.is_addon = 0 ORDER BY p.name"
         );
         $targetPackages = array_map('intval', array_column(
             Database::fetchAll('SELECT package_id FROM release_target_packages WHERE release_id = ?', [(int) $id]),
@@ -433,7 +433,7 @@ final class UpdateController extends Controller
         $ids = array_values(array_unique(array_filter(array_map('intval', $packageIds), static fn (int $id) => $id > 0)));
         Database::delete('release_target_packages', 'release_id = ?', [$releaseId]);
         foreach ($ids as $packageId) {
-            $exists = Database::value('SELECT COUNT(*) FROM packages WHERE id = ? AND deleted_at IS NULL', [$packageId]);
+            $exists = Database::value('SELECT COUNT(*) FROM packages WHERE id = ? AND deleted_at IS NULL AND is_addon = 0', [$packageId]);
             if ((int) $exists === 0) continue;
             Database::insert('release_target_packages', [
                 'release_id' => $releaseId,

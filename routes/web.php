@@ -79,6 +79,8 @@ $router->post('/licenses/{id}/regenerate-token', [LicenseController::class, 'reg
 $router->post('/licenses/{id}/update-entitlement', [LicenseController::class, 'updateEntitlement'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/issue-token', [LicenseController::class, 'issueToken'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/perpetual-upgrade', [LicenseController::class, 'upgradePerpetual'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/addons', [LicenseController::class, 'attachAddon'], ['auth', 'permission:licenses.manage']);
+$router->post('/licenses/{id}/addons/{addonId}/remove', [LicenseController::class, 'detachAddon'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/validate', [LicenseController::class, 'validateNow'], ['auth', 'permission:licenses.validate']);
 $router->post('/licenses/{id}/extend', [LicenseController::class, 'extend'], ['auth', 'permission:licenses.manage']);
 $router->post('/licenses/{id}/status', [LicenseController::class, 'changeStatus'], ['auth', 'permission:licenses.manage']);

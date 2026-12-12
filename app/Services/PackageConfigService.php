@@ -17,7 +17,7 @@ final class PackageConfigService
     public static function buildSnapshot(): array
     {
         $packages = Database::fetchAll(
-            "SELECT p.id, p.code, p.name, p.distribution, p.sale_model, p.is_internal, p.is_trial,
+            "SELECT p.id, p.code, p.name, p.distribution, p.sale_model, p.is_internal, p.is_trial, p.is_addon,
                     p.institution_limit, p.user_limit, p.storage_limit_gb, p.duration_days
              FROM packages p JOIN products pr ON pr.id = p.product_id
              WHERE p.deleted_at IS NULL AND p.status = 'active' AND pr.status = 'active'
@@ -50,6 +50,7 @@ final class PackageConfigService
                 'sale_model' => ($package['sale_model'] ?? 'subscription') === 'perpetual' ? 'perpetual' : 'subscription',
                 'is_internal' => (int) $package['is_internal'] === 1,
                 'is_trial' => (int) $package['is_trial'] === 1,
+                'is_addon' => (int) ($package['is_addon'] ?? 0) === 1,
                 'features' => $codes,
                 'limits' => [
                     'duration_days' => (int) $package['duration_days'],
@@ -133,20 +134,44 @@ final class PackageConfigService
         $version = self::current();
         $snapshot = json_decode((string) $version['snapshot'], true) ?: ['schema' => self::SCHEMA_VERSION, 'packages' => []];
         $package = null;
+        $addons = [];
+        $features = [];
         if ($license) {
+            $byId = [];
             foreach ($snapshot['packages'] as $candidate) {
-                if ((int) $candidate['id'] === (int) $license['package_id']) {
-                    $package = $candidate;
-                    break;
+                $byId[(int) $candidate['id']] = $candidate;
+            }
+            $package = $byId[(int) $license['package_id']] ?? null;
+            if ($package) {
+                $features = $package['features'] ?? [];
+            }
+            $rows = Database::fetchAll(
+                "SELECT pk.id
+                 FROM license_addons la JOIN packages pk ON pk.id = la.package_id
+                 WHERE la.license_id = ? AND la.status = 'active'
+                   AND pk.deleted_at IS NULL AND pk.status = 'active' AND pk.is_addon = 1
+                 ORDER BY la.id",
+                [(int) $license['id']]
+            );
+            foreach ($rows as $row) {
+                $addon = $byId[(int) $row['id']] ?? null;
+                if ($addon) {
+                    $addons[] = $addon;
+                    foreach ($addon['features'] ?? [] as $code) {
+                        $features[] = $code;
+                    }
                 }
             }
         }
+        $features = array_values(array_unique($features));
+        sort($features);
         return [
             'config_version' => (int) $version['version'],
             'checksum' => $version['checksum'],
             'generated_at' => $version['created_at'],
             'package' => $package,
-            'features' => $package['features'] ?? [],
+            'addons' => $addons,
+            'features' => $features,
         ];
     }
 

@@ -4,7 +4,9 @@ use App\Services\LicenseService;
 $canManage = Auth::can('licenses.manage');
 $canValidate = Auth::can('licenses.validate');
 $active = in_array($license['status'], ['active', 'renewal_due', 'grace'], true);
-$perpetual = LicenseService::isPerpetual($license);
+$perpetual = LicenseService::isPerpetual($license)
+    || (int) ($license['package_is_internal'] ?? 0) === 1
+    || ($license['package_sale_model'] ?? '') === 'perpetual';
 $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(date('Y-m-d'))) / 86400);
 ?>
 <div class="mb-5 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -25,7 +27,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
         </form>
         <?php endif; ?>
         <?php if ($canManage): ?>
-        <button type="button" data-modal-open="modal-extend-license" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Perpanjang</button>
+        <?php if (!$perpetual): ?><button type="button" data-modal-open="modal-extend-license" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Perpanjang</button><?php endif; ?>
         <button type="button" data-modal-open="modal-edit-license" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</button>
         <?php endif; ?>
     </div>
@@ -165,6 +167,54 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
             <?php foreach ($features as $feature): ?><li class="flex gap-2"><i data-lucide="check" class="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"></i><?= e($feature['feature']) ?></li><?php endforeach; ?>
         </ul>
         <?php endif; ?>
+        <div class="mt-4 border-t border-slate-100 pt-4">
+            <div class="flex items-center justify-between gap-2">
+                <div>
+                    <h3 class="text-xs font-semibold text-slate-800">Paket Add-on</h3>
+                    <p class="mt-0.5 text-[10px] text-slate-400">Fitur tambahan/custom yang hanya berlaku untuk lisensi pelanggan ini.</p>
+                </div>
+                <span class="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-medium text-violet-700"><?= count($addons) ?> aktif</span>
+            </div>
+            <?php if ($addons): ?>
+            <div class="mt-2.5 space-y-1.5">
+                <?php foreach ($addons as $addon): ?>
+                <div class="flex items-center justify-between gap-2 rounded-xl border border-slate-100 px-2.5 py-2">
+                    <div class="min-w-0">
+                        <p class="truncate text-[11px] font-medium text-slate-700"><?= e($addon['name']) ?></p>
+                        <p class="text-[9px] text-slate-400"><code><?= e($addon['code']) ?></code> · <?= (int) $addon['feature_count'] ?> fitur · sejak <?= e(date_id($addon['activated_at'] ?? $addon['created_at'])) ?></p>
+                    </div>
+                    <?php if ($canManage): ?>
+                    <form action="<?= e(url('/licenses/' . $license['id'] . '/addons/' . $addon['id'] . '/remove')) ?>" method="post" data-confirm="Lepas add-on ini dari lisensi? Fitur tambahan akan berhenti berlaku untuk lisensi ini." data-confirm-title="Lepas Add-on"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Lepas add-on"><i data-lucide="x" class="h-3.5 w-3.5"></i></button></form>
+                    <?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </div>
+            <?php endif; ?>
+            <?php if ($addonFeatures): ?>
+            <div class="mt-2.5 rounded-xl bg-violet-50/60 p-2.5">
+                <p class="text-[9px] font-semibold uppercase tracking-wide text-violet-700">Fitur add-on aktif</p>
+                <ul class="mt-1.5 space-y-1 text-[10px] text-slate-600">
+                    <?php foreach ($addonFeatures as $feature): ?><li class="flex gap-1.5"><i data-lucide="plus" class="mt-0.5 h-3 w-3 shrink-0 text-violet-600"></i><span><?= e($feature['feature']) ?> <span class="text-slate-400">· <?= e($feature['package_name']) ?></span></span></li><?php endforeach; ?>
+                </ul>
+            </div>
+            <?php endif; ?>
+            <?php if ($canManage && $addonPackages): ?>
+            <form action="<?= e(url('/licenses/' . $license['id'] . '/addons')) ?>" method="post" class="mt-3 space-y-2">
+                <?= csrf_field() ?>
+                <div>
+                    <label for="license-addon-package" class="mb-1 block text-[10px] font-medium text-slate-600">Pasang paket add-on</label>
+                    <select id="license-addon-package" name="package_id" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-[11px]">
+                        <option value="">Pilih paket add-on</option>
+                        <?php foreach ($addonPackages as $addonPackage): ?><option value="<?= (int) $addonPackage['id'] ?>"><?= e($addonPackage['name']) ?> · <?= (int) $addonPackage['feature_count'] ?> fitur</option><?php endforeach; ?>
+                    </select>
+                </div>
+                <input name="notes" maxlength="255" placeholder="Catatan (opsional)" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-[11px]">
+                <button class="w-full rounded-xl bg-violet-700 px-3 py-2 text-[11px] font-semibold text-white hover:bg-violet-800">Pasang add-on</button>
+            </form>
+            <?php elseif ($canManage): ?>
+            <p class="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-2.5 text-[10px] text-slate-500">Belum ada paket add-on aktif dengan distribusi yang sama. Buat paket add-on di <a href="<?= e(url('/packages')) ?>" class="font-semibold text-navy-700 hover:underline">Paket</a>.</p>
+            <?php endif; ?>
+        </div>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
@@ -289,6 +339,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
     'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="license-form-edit" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan perubahan</button>',
 ]) ?>
 
+<?php if (!$perpetual): ?>
 <?= component('modal', [
     'id' => 'modal-extend-license',
     'title' => 'Perpanjang Lisensi',
@@ -299,6 +350,7 @@ $daysLeft = (int) floor((strtotime((string) $license['ends_at']) - strtotime(dat
         . '<p class="rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">Pastikan perpanjangan manual hanya dilakukan setelah pembayaran terverifikasi atau sesuai kebijakan tertulis.</p></form>',
     'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="form-extend-license" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Perpanjang</button>',
 ]) ?>
+<?php endif; ?>
 
 <?= component('modal', [
     'id' => 'modal-status-license',

@@ -168,6 +168,18 @@ try {
     $assert('internal model detected', LicenseService::modelOf($licenseInternal) === 'internal');
     $assert('internal update entitlement included', LicenseService::updateEntitlement($licenseInternal) === 'included');
 
+    echo "Scenario 5b: internal and perpetual licenses cannot be extended by date\n";
+    $extendBlocked = static function (int $licenseId): bool {
+        try {
+            LicenseService::extend($licenseId, '2030-12-31');
+        } catch (\RuntimeException $e) {
+            return str_contains($e->getMessage(), 'tidak memiliki masa berakhir');
+        }
+        return false;
+    };
+    $assert('internal extend blocked', $extendBlocked((int) $ids['license_internal']));
+    $assert('perpetual extend blocked', $extendBlocked((int) $ids['license_perpetual']));
+
     echo "Scenario 6: trial license is time-bound\n";
     $assert('trial model detected', LicenseService::modelOf($licenseTrial) === 'trial');
     $assert('trial active before expiry', in_array(LicenseService::effectiveStatus($licenseTrial), ['active', 'renewal_due'], true));

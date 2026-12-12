@@ -1,6 +1,11 @@
 <?php
 $license = $license ?? [];
 $isEdit = !empty($isEdit);
+$isOpenEnded = $isEdit && (
+    App\Services\LicenseService::isPerpetual($license)
+    || (int) ($license['package_is_internal'] ?? 0) === 1
+    || ($license['package_sale_model'] ?? '') === 'perpetual'
+);
 $formId = $formId ?? 'license-form';
 $customers = $customers ?? [];
 $packages = $packages ?? [];
@@ -86,10 +91,18 @@ $installations = $installations ?? [];
             <label for="l-starts" class="mb-1.5 block text-xs font-medium text-slate-700">Mulai berlaku</label>
             <input id="l-starts" name="starts_at" type="date" required value="<?= e($license['starts_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
         </div>
+        <?php if ($isOpenEnded): ?>
+        <div>
+            <label class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
+            <div class="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-600">Tidak ada masa berakhir</div>
+            <p class="mt-1 text-[10px] text-slate-400">Lisensi internal dan perpetual berlaku selama status lisensi aktif.</p>
+        </div>
+        <?php else: ?>
         <div>
             <label for="l-ends" class="mb-1.5 block text-xs font-medium text-slate-700">Berakhir</label>
             <input id="l-ends" name="ends_at" type="date" required value="<?= e($license['ends_at'] ?? '') ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
         </div>
+        <?php endif; ?>
         <?php endif; ?>
         <div>
             <label for="l-grace" class="mb-1.5 block text-xs font-medium text-slate-700">Toleransi offline (hari)</label>

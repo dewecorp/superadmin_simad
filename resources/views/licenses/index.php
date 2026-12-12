@@ -58,7 +58,7 @@
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $license['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($license['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($license['customer_number']) ?></p></td>
                     <td class="px-4 py-3 text-slate-600"><?= e($license['package_name']) ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($license['domain']) ?></td>
-                    <td class="px-4 py-3"><p class="text-slate-600"><?= e(date_id($license['ends_at'])) ?></p><p class="text-[10px] text-slate-400"><?= e($license['last_validated_at'] ? 'cek ' . ago($license['last_validated_at']) : 'belum divalidasi') ?></p></td>
+                    <td class="px-4 py-3"><p class="text-slate-600"><?= in_array($license['license_type'] ?? '', ['perpetual', 'internal'], true) ? 'Selamanya' : e(date_id($license['ends_at'])) ?></p><p class="text-[10px] text-slate-400"><?= e($license['last_validated_at'] ? 'cek ' . ago($license['last_validated_at']) : 'belum divalidasi') ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= (int) $license['validations_7d'] ?>x</td>
                     <td class="px-4 py-3"><?= badge($license['status']) ?></td>
                     <td class="px-4 py-3 text-right"><a href="<?= e(url('/licenses/' . $license['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Detail"><i data-lucide="eye" class="h-4 w-4"></i></a></td>

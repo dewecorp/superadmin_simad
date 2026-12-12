@@ -40,7 +40,7 @@ final class PromoController extends Controller
              {$join} WHERE {$whereSql} ORDER BY p.created_at DESC LIMIT {$meta['per_page']} OFFSET {$meta['offset']}",
             $params
         );
-        $packages = Database::fetchAll("SELECT p.id, p.name, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL ORDER BY pr.name, p.sort_order");
+        $packages = Database::fetchAll("SELECT p.id, p.name, pr.name AS product_name FROM packages p JOIN products pr ON pr.id = p.product_id WHERE p.deleted_at IS NULL AND p.is_addon = 0 ORDER BY pr.name, p.sort_order");
         $counts = [
             'active' => (int) Database::value("SELECT COUNT(*) FROM promotions WHERE deleted_at IS NULL AND status = 'active'"),
             'usage' => (int) Database::value('SELECT COUNT(*) FROM promotion_usages'),
