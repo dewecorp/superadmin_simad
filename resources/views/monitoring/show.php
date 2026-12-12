@@ -43,6 +43,55 @@ $canManage = Auth::can('monitoring.manage');
         <div><h2 class="text-sm font-semibold text-slate-900">Kebijakan Update</h2><p class="mt-1 text-[11px] text-slate-400">Terpisah dari hak update lisensi. Semua perubahan dicatat.</p></div>
         <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-600"><?= e($installation['update_policy'] ?? 'APPROVAL_REQUIRED') ?></span>
     </div>
+    <?php
+    $release = $updateResolution['release'] ?? null;
+    $reasonLabels = [
+        'ok' => 'Rilis tersedia',
+        'approval_required' => 'Menunggu persetujuan Owner',
+        'update_not_entitled' => 'Lisensi tanpa hak update',
+        'license_inactive' => 'Lisensi tidak aktif',
+        'license_not_found' => 'Lisensi tidak ditemukan',
+        'min_version_not_met' => 'Versi aplikasi belum memenuhi syarat',
+        'php_version_not_supported' => 'Versi PHP tidak didukung',
+        'signature_missing' => 'Rilis belum ditandatangani',
+        'package_not_supported' => 'Rilis tidak untuk paket ini',
+        'no_compatible_release' => 'Belum ada rilis yang cocok',
+        'up_to_date' => 'Versi terbaru',
+        'pinned_version_missing' => 'Versi pin belum diisi',
+        'pinned_release_not_found' => 'Versi pin tidak ditemukan',
+        'pinned_version_mismatch' => 'Versi pin tidak cocok',
+    ];
+    $updateStatus = (string) ($installation['last_update_status'] ?? $lastHeartbeat['update_status'] ?? '');
+    $updateStatusLabels = [
+        'available' => 'Rilis tersedia',
+        'idle' => 'Menunggu pemeriksaan',
+        'failed' => 'Gagal',
+        'rolled_back' => 'Dikembalikan',
+        'installed' => 'Terpasang',
+        'up_to_date' => 'Versi terbaru',
+        'approval_required' => 'Menunggu persetujuan',
+        'no_compatible_release' => 'Belum ada rilis cocok',
+        'update_not_entitled' => 'Lisensi tanpa hak update',
+        'license_inactive' => 'Lisensi tidak aktif',
+    ];
+    ?>
+    <div class="mt-4 grid gap-3 sm:grid-cols-3">
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Terakhir diperiksa SIMAD</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= e($installation['last_update_check_at'] ? datetime_id($installation['last_update_check_at']) : 'Belum pernah') ?></p>
+            <p class="text-[10px] text-slate-400"><?= e($installation['last_update_check_at'] ? ago($installation['last_update_check_at']) : 'Menunggu Update Center') ?></p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Status update dari SIMAD</p>
+            <p class="mt-1 text-xs font-semibold <?= $updateStatus === 'available' ? 'text-emerald-600' : (in_array($updateStatus, ['failed', 'rolled_back'], true) ? 'text-rose-600' : 'text-slate-800') ?>"><?= e($updateStatusLabels[$updateStatus] ?? ($updateStatus !== '' ? ucfirst($updateStatus) : 'Belum ada heartbeat')) ?></p>
+            <p class="text-[10px] text-slate-400">Dilaporkan saat pemeriksaan/heartbeat</p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Rilis sesuai kebijakan</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= $release ? 'v' . e((string) $release['version']) : '—' ?></p>
+            <p class="text-[10px] text-slate-400"><?= e($reasonLabels[$updateResolution['reason'] ?? ''] ?? ucfirst((string) ($updateResolution['reason'] ?? 'Belum ada rilis'))) ?> · <?= e((string) ($updateResolution['entitlement'] ?? 'none')) ?></p>
+        </div>
+    </div>
     <?php if ($canManage): ?>
     <form action="<?= e(url('/monitoring/' . $installation['id'] . '/update-policy')) ?>" method="post" class="mt-4 grid gap-3 lg:grid-cols-4">
         <?= csrf_field() ?>

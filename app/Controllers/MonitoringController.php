@@ -78,6 +78,15 @@ final class MonitoringController extends Controller
         if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
         $licenses = Database::fetchAll('SELECT l.*, p.name AS package_name FROM licenses l JOIN packages p ON p.id = l.package_id WHERE l.installation_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [(int) $id]);
         $heartbeats = Database::fetchAll('SELECT * FROM installation_heartbeats WHERE installation_id = ? ORDER BY received_at DESC LIMIT 100', [(int) $id]);
+        $lastHeartbeat = $heartbeats[0] ?? null;
+        $activeLicense = null;
+        foreach ($licenses as $license) {
+            if (UpdateService::activeLicense($license)) {
+                $activeLicense = $license;
+                break;
+            }
+        }
+        $updateResolution = UpdateService::resolve($installation, $activeLicense);
         $deployments = Database::fetchAll('SELECT ud.*, r.version FROM update_deployments ud JOIN software_releases r ON r.id = ud.release_id WHERE ud.installation_id = ? ORDER BY ud.created_at DESC LIMIT 20', [(int) $id]);
         $policyHistories = Database::fetchAll(
             'SELECT h.*, a.name AS admin_name FROM installation_update_policy_histories h
@@ -100,6 +109,8 @@ final class MonitoringController extends Controller
             'installation' => $installation,
             'licenses' => $licenses,
             'heartbeats' => $heartbeats,
+            'lastHeartbeat' => $lastHeartbeat,
+            'updateResolution' => $updateResolution,
             'deployments' => $deployments,
             'policyHistories' => $policyHistories,
             'publishedReleases' => $publishedReleases,

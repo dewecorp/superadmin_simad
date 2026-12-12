@@ -1,4 +1,19 @@
-<?php use App\Core\Auth; $canManage = Auth::can('monitoring.manage'); ?>
+<?php
+use App\Core\Auth;
+$canManage = Auth::can('monitoring.manage');
+$updateStatusLabels = [
+    'available' => 'Rilis tersedia',
+    'idle' => 'Menunggu cek',
+    'failed' => 'Gagal',
+    'rolled_back' => 'Dikembalikan',
+    'installed' => 'Terpasang',
+    'up_to_date' => 'Terbaru',
+    'approval_required' => 'Menunggu approval',
+    'no_compatible_release' => 'Tanpa rilis',
+    'update_not_entitled' => 'Tanpa hak update',
+    'license_inactive' => 'Lisensi nonaktif',
+];
+?>
 <?= component('page-header', [
     'title' => 'Monitoring Instalasi',
     'subtitle' => 'Hanya metadata operasional dengan persetujuan pelanggan. Tidak ada konten madrasah yang dikirim.',
@@ -25,8 +40,8 @@
         <?= component('empty-state', ['icon' => 'activity', 'title' => 'Belum ada instalasi', 'message' => 'Instalasi terbentuk saat lisensi diterbitkan.']) ?>
     <?php else: ?>
     <div class="overflow-x-auto">
-        <table class="w-full min-w-[1050px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Penyimpanan</th><th class="px-4 py-3">Persetujuan</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+        <table class="w-full min-w-[1220px] text-left text-xs">
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="px-4 py-3">Instalasi</th><th class="px-4 py-3">Pelanggan</th><th class="px-4 py-3">Lisensi</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Update</th><th class="px-4 py-3">Penyimpanan</th><th class="px-4 py-3">Persetujuan</th><th class="px-4 py-3">Terakhir terlihat</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
                 <?php foreach ($installations as $installation): ?>
                 <tr class="hover:bg-slate-50/60">
@@ -34,6 +49,8 @@
                     <td class="px-4 py-3"><a href="<?= e(url('/customers/' . $installation['customer_id'])) ?>" class="text-slate-700 hover:text-navy-700"><?= e($installation['customer_name']) ?></a><p class="text-[10px] text-slate-400"><?= e($installation['customer_number']) ?></p></td>
                     <td class="px-4 py-3"><?php if ($installation['license_number']): ?><p class="text-slate-600"><?= e($installation['license_number']) ?></p><?= badge((string) $installation['license_status']) ?><?php else: ?><span class="text-slate-400">Tanpa lisensi</span><?php endif; ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= e($installation['app_version'] ?: '—') ?><p class="text-[10px] text-slate-400">PHP <?= e($installation['php_version'] ?: '—') ?></p></td>
+                    <?php $updateStatus = (string) ($installation['last_update_status'] ?? ''); ?>
+                    <td class="px-4 py-3"><p class="font-medium <?= $updateStatus === 'available' ? 'text-emerald-600' : (in_array($updateStatus, ['failed', 'rolled_back'], true) ? 'text-rose-600' : 'text-slate-600') ?>"><?= e($updateStatusLabels[$updateStatus] ?? ($updateStatus !== '' ? ucfirst($updateStatus) : 'Belum dicek')) ?></p><p class="text-[10px] text-slate-400"><?= e($installation['last_update_check_at'] ? ago($installation['last_update_check_at']) : '—') ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><?= $installation['storage_used_mb'] !== null ? number_format((float) $installation['storage_used_mb'], 0, ',', '.') . ' MB' : '—' ?><?php if ($installation['storage_limit_mb']): ?><p class="text-[10px] text-slate-400">dari <?= number_format((float) $installation['storage_limit_mb'] / 1024, 1, ',', '.') ?> GB</p><?php endif; ?></td>
                     <td class="px-4 py-3"><?= $installation['monitoring_consent'] ? badge('active', 'Disetujui') : badge('pending', 'Belum') ?></td>
                     <td class="px-4 py-3"><p class="text-slate-600"><?= e(ago($installation['last_seen_at'])) ?></p><p class="text-[10px] text-slate-400"><?= (int) $installation['heartbeats_7d'] ?> heartbeat 7h</p></td>

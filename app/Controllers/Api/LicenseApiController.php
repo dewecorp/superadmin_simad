@@ -161,6 +161,7 @@ final class LicenseApiController extends Controller
             'storage_used_mb' => $payload['storage_used_mb'],
             'storage_limit_mb' => $payload['storage_limit_mb'],
             'backup_status' => $payload['backup_status'],
+            'last_update_status' => $payload['update_status'],
             'last_seen_at' => $now,
             'updated_at' => $now,
         ], static fn ($value) => $value !== null);
@@ -260,8 +261,10 @@ final class LicenseApiController extends Controller
         $resolution = UpdateService::resolve($installation, $license);
         $release = $resolution['release'];
         $now = date('Y-m-d H:i:s');
+        $checkStatus = $release ? 'available' : ($resolution['reason'] === 'ok' ? 'up_to_date' : $resolution['reason']);
         Database::update('installations', [
             'last_update_check_at' => $now,
+            'last_update_status' => mb_substr((string) $checkStatus, 0, 30),
             'last_seen_at' => $now,
             'updated_at' => $now,
         ], 'id = ?', [(int) $installation['id']]);
@@ -399,6 +402,8 @@ final class LicenseApiController extends Controller
             'php_version_not_supported' => 'Versi PHP tidak didukung rilis ini.',
             'signature_missing' => 'Rilis belum ditandatangani secara digital.',
             'package_not_supported' => 'Rilis tidak ditujukan untuk paket lisensi ini.',
+            'no_compatible_release' => 'Belum ada rilis yang dapat dipasang.',
+            'up_to_date' => 'Instalasi sudah menggunakan versi terbaru.',
             default => 'Belum ada rilis yang dapat dipasang.',
         };
     }
@@ -507,10 +512,17 @@ final class LicenseApiController extends Controller
                     'app_version' => $target,
                     'current_release_id' => $releaseId,
                     'maintenance_mode' => 0,
+                    'last_update_status' => mb_substr($deploymentStatus, 0, 30),
                     'last_seen_at' => $now,
                     'updated_at' => $now,
                 ], 'id = ?', [(int) $installation['id']]);
             }
+        } elseif ($status === 'failed' || $status === 'rolled_back') {
+            Database::update('installations', [
+                'last_update_status' => mb_substr($deploymentStatus, 0, 30),
+                'last_seen_at' => $now,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $installation['id']]);
         }
         UpdateService::recordClientEvent($installation, $auth['license'], $releaseId ?: null, 'report', $status, [
             'to_version' => $version ?: $deployment['target_version'],

@@ -202,16 +202,51 @@ final class UpdateService
              ORDER BY r.created_at DESC LIMIT 20",
             [$channel]
         );
+        $compatibleButInstalled = false;
         foreach ($candidates as $candidate) {
             if (!self::releaseSupportsPackage($candidate, $packageCode)) {
                 continue;
             }
             [$ok, $why] = self::compatibility($candidate, $installation);
-            if ($ok) {
-                return array_merge($base, ['release' => $candidate, 'allowed' => true, 'reason' => 'ok']);
+            if (!$ok) {
+                continue;
             }
+            // Never offer a release that the installation already runs (or an
+            // older one). Otherwise SIMAD would report a permanent update even
+            // though nothing newer exists.
+            if (self::installedAtLeast((string) ($installation['app_version'] ?? ''), (string) $candidate['version'])) {
+                $compatibleButInstalled = true;
+                continue;
+            }
+            return array_merge($base, ['release' => $candidate, 'allowed' => true, 'reason' => 'ok']);
         }
-        return array_merge($base, ['reason' => 'no_compatible_release']);
+        return array_merge($base, ['reason' => $compatibleButInstalled ? 'up_to_date' : 'no_compatible_release']);
+    }
+
+    /**
+     * True when the installed version is the same as, or newer than, the
+     * candidate. Only compares versions that use the same format family so a
+     * timestamp version is never compared against a semantic version.
+     */
+    private static function installedAtLeast(string $current, string $candidate): bool
+    {
+        $current = trim($current);
+        $candidate = trim($candidate);
+        if ($current === '' || $candidate === '') {
+            return false;
+        }
+        if (!preg_match('/^\d+(\.\d+)*$/', $current) || !preg_match('/^\d+(\.\d+)*$/', $candidate)) {
+            return false;
+        }
+        $currentParts = explode('.', $current);
+        $candidateParts = explode('.', $candidate);
+        if (count($currentParts) !== count($candidateParts)) {
+            return false;
+        }
+        if (count($currentParts) === 1 && strlen($current) !== strlen($candidate)) {
+            return false;
+        }
+        return version_compare($current, $candidate, '>=');
     }
 
     /**
