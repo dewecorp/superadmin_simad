@@ -23,7 +23,6 @@ final class PackageConfigService
              WHERE p.deleted_at IS NULL AND p.status = 'active' AND pr.status = 'active'
              ORDER BY p.sort_order, p.code"
         );
-        $activeCodes = FeatureRegistryService::activeCodes();
         $assignments = Database::fetchAll(
             "SELECT pf.package_id, f.code
              FROM package_features pf JOIN features f ON f.id = pf.feature_id
@@ -37,9 +36,10 @@ final class PackageConfigService
 
         $snapshotPackages = [];
         foreach ($packages as $package) {
-            $codes = (int) $package['is_internal'] === 1
-                ? $activeCodes
-                : ($byPackage[(int) $package['id']] ?? []);
+            // Internal packages follow the same explicit assignment list as any
+            // other package. Owner decisions to reduce internal features must be
+            // honored instead of silently granting every active feature.
+            $codes = $byPackage[(int) $package['id']] ?? [];
             $codes = array_values(array_unique($codes));
             sort($codes);
             $snapshotPackages[] = [

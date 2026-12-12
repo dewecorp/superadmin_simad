@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Controllers;
 
+use App\Core\AdminAvatar;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
@@ -48,11 +49,16 @@ final class AdminController extends Controller
             'title' => 'Administrator',
             'admins' => $admins,
             'roles' => $roles,
+            'avatarUrls' => array_reduce($admins, static function (array $urls, array $admin): array {
+                $urls[(int) $admin['id']] = AdminAvatar::url($admin);
+                return $urls;
+            }, []),
             'meta' => $meta,
             'q' => $q,
             'status' => $status,
             'counts' => $counts,
             'self' => Auth::user(),
+            'selfAvatarUrl' => AdminAvatar::url(Auth::user()),
             'breadcrumbs' => [['label' => 'Administrator']],
         ]);
     }
@@ -74,14 +80,25 @@ final class AdminController extends Controller
             flash('error', 'Peran Wajib', 'Pilih minimal satu peran untuk administrator.');
             redirect('/admins');
         }
+        $avatarPath = null;
+        $avatarFile = $this->request->file('avatar');
+        if ($avatarFile && !empty($avatarFile['name'])) {
+            try {
+                $avatarPath = AdminAvatar::store($avatarFile);
+            } catch (\Throwable $e) {
+                flash('error', 'Administrator Gagal Dibuat', $e->getMessage());
+                redirect('/admins');
+            }
+        }
         try {
-            $id = Database::transaction(function () use ($data, $roleIds): int {
+            $id = Database::transaction(function () use ($data, $roleIds, $avatarPath): int {
                 $now = date('Y-m-d H:i:s');
                 $id = Database::insert('admins', [
                     'name' => $data['name'],
                     'username' => $data['username'],
                     'email' => $data['email'],
                     'phone' => $data['phone'] ?: null,
+                    'avatar_path' => $avatarPath,
                     'password_hash' => Auth::hash((string) $data['password']),
                     'status' => 'active',
                     'created_at' => $now,
@@ -93,6 +110,9 @@ final class AdminController extends Controller
                 return $id;
             });
         } catch (\Throwable $e) {
+            if ($avatarPath !== null) {
+                AdminAvatar::delete($avatarPath);
+            }
             flash('error', 'Administrator Gagal Dibuat', $e->getMessage());
             redirect('/admins');
         }
@@ -113,14 +133,32 @@ final class AdminController extends Controller
             'phone' => 'nullable|max:30',
             'password' => 'nullable|min:8|confirmed',
         ], '/admins');
+        $oldAvatarPath = (string) ($admin['avatar_path'] ?? '');
+        $avatarPath = $oldAvatarPath !== '' ? $oldAvatarPath : null;
+        $avatarFile = $this->request->file('avatar');
+        if ($avatarFile && !empty($avatarFile['name'])) {
+            try {
+                $avatarPath = AdminAvatar::store($avatarFile);
+            } catch (\Throwable $e) {
+                flash('error', 'Foto Gagal Diperbarui', $e->getMessage());
+                redirect('/admins');
+            }
+        } elseif ($this->request->boolean('remove_avatar')) {
+            $avatarPath = null;
+        }
+
         Database::update('admins', [
             'name' => $data['name'],
             'username' => $data['username'],
+            'avatar_path' => $avatarPath,
             'email' => $data['email'],
             'phone' => $data['phone'] ?: null,
             'password_hash' => $data['password'] ? Auth::hash((string) $data['password']) : $admin['password_hash'],
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $admin['id']]);
+        if (($avatarFile && !empty($avatarFile['name'])) || ($oldAvatarPath !== '' && $avatarPath === null)) {
+            AdminAvatar::delete($oldAvatarPath);
+        }
         $this->audit('admin.updated', 'admin', $id, 'Administrator ' . $data['name'] . ' diperbarui');
         flash('success', 'Administrator Diperbarui', 'Perubahan akun disimpan.');
         redirect('/admins');
@@ -206,6 +244,19 @@ final class AdminController extends Controller
             'current_password' => 'nullable',
             'password' => 'nullable|min:8|confirmed',
         ], '/admins');
+        $oldAvatarPath = (string) ($admin['avatar_path'] ?? '');
+        $avatarPath = $oldAvatarPath !== '' ? $oldAvatarPath : null;
+        $avatarFile = $this->request->file('avatar');
+        if ($avatarFile && !empty($avatarFile['name'])) {
+            try {
+                $avatarPath = AdminAvatar::store($avatarFile);
+            } catch (\Throwable $e) {
+                flash('error', 'Foto Gagal Diperbarui', $e->getMessage());
+                redirect('/admins');
+            }
+        } elseif ($this->request->boolean('remove_avatar')) {
+            $avatarPath = null;
+        }
         $hash = (string) $admin['password_hash'];
         if (!empty($data['password'])) {
             if (empty($data['current_password']) || !password_verify((string) $data['current_password'], $hash)) {
@@ -216,11 +267,15 @@ final class AdminController extends Controller
         }
         Database::update('admins', [
             'name' => $data['name'],
+            'avatar_path' => $avatarPath,
             'email' => $data['email'],
             'phone' => $data['phone'] ?: null,
             'password_hash' => $hash,
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $admin['id']]);
+        if (($avatarFile && !empty($avatarFile['name'])) || ($oldAvatarPath !== '' && $avatarPath === null)) {
+            AdminAvatar::delete($oldAvatarPath);
+        }
         $this->audit('profile.updated', 'admin', (string) $admin['id'], 'Profil pribadi diperbarui');
         flash('success', 'Profil Diperbarui', 'Data profil Anda disimpan.');
         redirect('/admins');

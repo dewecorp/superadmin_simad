@@ -87,9 +87,9 @@ if (!function_exists('method_field')) {
 }
 
 if (!function_exists('flash')) {
-    function flash(string $type, string $title, string $message = ''): void
+    function flash(string $type, string $title, string $message = '', array $extra = []): void
     {
-        Flash::set($type, $title, $message);
+        Flash::set($type, $title, $message, $extra);
     }
 }
 

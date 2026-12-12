@@ -23,7 +23,19 @@ final class RecoveryController extends Controller
     {
         $this->view('auth/recover', [
             'title' => 'Pemulihan Akun',
+            'dbCredentialsRequired' => $this->dbCredentialsRequired(),
         ], 'layouts/auth');
+    }
+
+    /**
+     * Instalasi lokal tanpa password database tidak perlu memasukkan kredensial
+     * database lagi. Di produksi (APP_ENV=production) bukti kepemilikan tetap
+     * wajib agar halaman pemulihan tidak menjadi pintu belakang.
+     */
+    private function dbCredentialsRequired(): bool
+    {
+        $password = (string) ((array) config('db'))['password'];
+        return config('app.env') === 'production' || $password !== '';
     }
 
     public function reset(): void
@@ -40,15 +52,24 @@ final class RecoveryController extends Controller
         $password = (string) $this->request->input('password', '');
         $confirmation = (string) $this->request->input('password_confirmation', '');
 
+        $config = (array) config('db');
+        $configuredPassword = (string) ($config['password'] ?? '');
+        $isProduction = config('app.env') === 'production';
+        $credentialsRequired = $this->dbCredentialsRequired();
+        $credentialsProvided = $dbUsername !== '' || $dbPassword !== '';
+
         $errors = [];
-        if ($dbUsername === '') {
+        if ($isProduction && $configuredPassword === '') {
+            $errors[] = 'Pemulihan tidak diizinkan karena database produksi tidak memakai password.';
+        }
+        if ($credentialsRequired && $dbUsername === '') {
             $errors[] = 'Username database wajib diisi.';
         }
-        if ($dbPassword === '') {
+        if ($credentialsRequired && $dbPassword === '') {
             $errors[] = 'Password database wajib diisi.';
         }
-        if ($dbPassword === '' && config('app.env') === 'production') {
-            $errors[] = 'Pemulihan tidak diizinkan karena database produksi tidak memakai password.';
+        if (!$credentialsRequired && $dbUsername === '' && $dbPassword !== '') {
+            $errors[] = 'Isi username database bila mengisi password database.';
         }
         if (strlen($password) < 8) {
             $errors[] = 'Password baru minimal 8 karakter.';
@@ -63,21 +84,22 @@ final class RecoveryController extends Controller
             redirect('/recover');
         }
 
-        $config = (array) config('db');
-        try {
-            // Verify ownership by reconnecting with the credentials the owner
-            // supplied, instead of trusting the credentials in .env.
-            new PDO(
-                sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $config['host'], $config['port'], $config['database'], $config['charset']),
-                $dbUsername,
-                $dbPassword,
-                [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
-            );
-        } catch (Throwable) {
-            RateLimiter::hit('recover:' . $ip, $identifier, false);
-            $_SESSION['_old'] = ['identifier' => $identifier, 'db_username' => $dbUsername];
-            flash('error', 'Pemulihan Gagal', 'Username atau password database tidak cocok dengan instalasi ini.');
-            redirect('/recover');
+        if ($credentialsRequired || $credentialsProvided) {
+            try {
+                // Verify ownership by reconnecting with the credentials the owner
+                // supplied, instead of trusting the credentials in .env.
+                new PDO(
+                    sprintf('mysql:host=%s;port=%d;dbname=%s;charset=%s', $config['host'], $config['port'], $config['database'], $config['charset']),
+                    $dbUsername !== '' ? $dbUsername : (string) $config['username'],
+                    $dbPassword,
+                    [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]
+                );
+            } catch (Throwable) {
+                RateLimiter::hit('recover:' . $ip, $identifier, false);
+                $_SESSION['_old'] = ['identifier' => $identifier, 'db_username' => $dbUsername];
+                flash('error', 'Pemulihan Gagal', 'Username atau password database tidak cocok dengan instalasi ini.');
+                redirect('/recover');
+            }
         }
 
         $admin = $this->findOwner($identifier);

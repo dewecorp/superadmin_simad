@@ -201,7 +201,6 @@ try {
     $assert('license receives its package entitlements', in_array($featureCode, $forLicense['features'], true));
 
     echo "Package config: internal package\n";
-    PackageConfigService::publish('Test internal package', null);
     $internalSnapshot = PackageConfigService::buildSnapshot();
     $internal = null;
     foreach ($internalSnapshot['packages'] as $candidate) {
@@ -211,8 +210,24 @@ try {
         }
     }
     $assert('internal package is flagged', $internal !== null && $internal['is_internal'] === true);
-    $assert('internal package receives owner-approved features', $internal && in_array($featureCode, $internal['features'], true));
-    $assert('internal package has no subscription price dependency', $internal && ($internal['features'] ?? []) !== []);
+    $assert('internal package does not auto-grant unassigned features', $internal && !in_array($featureCode, $internal['features'], true));
+    Database::insert('package_features', [
+        'package_id' => $internalPackageId,
+        'feature_id' => $featureId,
+        'feature' => 'Test Feature Renamed',
+        'sort_order' => 0,
+    ]);
+    PackageConfigService::publish('Test internal package', null);
+    $internalSnapshot = PackageConfigService::buildSnapshot();
+    $internal = null;
+    foreach ($internalSnapshot['packages'] as $candidate) {
+        if ((int) $candidate['id'] === $internalPackageId) {
+            $internal = $candidate;
+            break;
+        }
+    }
+    $assert('internal package receives assigned features', $internal && in_array($featureCode, $internal['features'], true));
+    $assert('internal package features are not empty after assignment', $internal && ($internal['features'] ?? []) !== []);
 
     echo "Registry: sync request flag\n";
     Database::update('installations', ['feature_sync_requested_at' => null, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [$installationId]);

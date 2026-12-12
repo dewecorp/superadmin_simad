@@ -94,7 +94,7 @@ final class UpdateController extends Controller
             if (!empty($source['available'])) {
                 flash('info', 'Rilis Baru Ditemukan', 'Sumber resmi memiliki rilis v' . ($source['latest']['version'] ?? '') . ' yang belum diterbitkan.');
             } else {
-                flash('success', 'Sumber Resmi Diperiksa', 'Rilis terbaru pada sumber resmi sudah diterbitkan.');
+                flash('success', 'Sumber Resmi Diperiksa', 'Rilis terbaru pada sumber resmi sudah diterbitkan.', ['sticky' => true]);
             }
         } else {
             flash('warning', 'Sumber Belum Dapat Diperiksa', (string) ($source['message'] ?? 'Coba lagi beberapa saat.'));
@@ -216,7 +216,7 @@ final class UpdateController extends Controller
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $id]);
         $this->audit('release.updated', 'release', $id, 'Rilis ' . $release['version'] . ' diperbarui');
-        flash('success', 'Rilis Diperbarui', 'Metadata rilis disimpan.');
+        flash('success', 'Rilis Diperbarui', 'Metadata rilis disimpan.', ['sticky' => true]);
         redirect('/updates/' . $id);
     }
 
@@ -241,7 +241,7 @@ final class UpdateController extends Controller
             'updated_at' => date('Y-m-d H:i:s'),
         ], 'id = ?', [(int) $id]);
         $this->audit('release.published', 'release', $id, 'Rilis ' . $release['version'] . ' dipublikasikan');
-        flash('success', 'Rilis Dipublikasikan', 'Instalasi dapat memeriksa dan mengunduh rilis ini melalui API.');
+        flash('success', 'Rilis Dipublikasikan', 'Instalasi dapat memeriksa dan mengunduh rilis ini melalui API.', ['sticky' => true]);
         redirect('/updates/' . $id);
     }
 
@@ -377,7 +377,7 @@ final class UpdateController extends Controller
 
         if ($created > 0) {
             $label = $allPackages ? 'semua paket' : (string) count($codes) . ' paket';
-            flash('success', 'Target Ditandai', $label . ' disimpan. ' . $created . ' instalasi aktif dibuka untuk pembaruan.');
+            flash('success', 'Target Ditandai', $label . ' disimpan. ' . $created . ' instalasi aktif dibuka untuk pembaruan.', ['sticky' => true]);
         } else {
             flash('warning', 'Target Paket Disimpan', 'Belum ada instalasi aktif pada paket terpilih yang perlu dibuka.');
         }
@@ -442,7 +442,7 @@ final class UpdateController extends Controller
             Database::update('installations', ['app_version' => $deployment['target_version'], 'updated_at' => $now], 'id = ?', [(int) $deployment['installation_id']]);
         }
         $this->audit('deployment.updated', 'update_deployment', $id, 'Status distribusi menjadi ' . $data['status']);
-        flash('success', 'Status Distribusi Disimpan', 'Status deployment diperbarui.');
+        flash('success', 'Status Distribusi Disimpan', 'Status deployment diperbarui.', ['sticky' => true]);
         back('/updates/deployments');
     }
 
@@ -485,7 +485,7 @@ final class UpdateController extends Controller
             ], 'id = ?', [(int) $file['id']]);
         });
         $this->audit('release.signed', 'release', $id, 'Rilis ' . $release['version'] . ' ditandatangani Ed25519', ['key_id' => $keyId]);
-        flash('success', 'Rilis Ditandatangani', 'Checksum SHA-256 ditandatangani dengan kunci ' . $keyId . '.');
+        flash('success', 'Rilis Ditandatangani', 'Checksum SHA-256 ditandatangani dengan kunci ' . $keyId . '.', ['sticky' => true]);
         redirect('/updates/' . $id);
     }
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\BrandingLogo;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Core\UploadService;
@@ -31,6 +32,7 @@ final class SettingController extends Controller
             'title' => 'Pengaturan',
             'groups' => $groups,
             'groupLabels' => $groupLabels,
+            'businessLogo' => BrandingLogo::url(),
             'breadcrumbs' => [['label' => 'Pengaturan']],
         ]);
     }
@@ -38,6 +40,23 @@ final class SettingController extends Controller
     public function update(): void
     {
         $this->authorize('settings.manage');
+        $logoFile = $this->request->file('business_logo');
+        $removeLogo = $this->request->boolean('remove_business_logo');
+        if (($logoFile && !empty($logoFile['name'])) || $removeLogo) {
+            $this->validateOrBack([]);
+            try {
+                if ($logoFile && !empty($logoFile['name'])) {
+                    BrandingLogo::replace($logoFile, Auth::id());
+                    $this->audit('settings.logo_updated', 'setting', 'business_logo', 'Logo bisnis diperbarui');
+                } else {
+                    BrandingLogo::remove(Auth::id());
+                    $this->audit('settings.logo_removed', 'setting', 'business_logo', 'Logo bisnis dihapus');
+                }
+            } catch (\Throwable $e) {
+                flash('error', 'Logo Gagal Diperbarui', $e->getMessage());
+                redirect('/settings');
+            }
+        }
         $payload = (array) $this->request->input('settings', []);
         $known = Database::fetchAll("SELECT setting_key, setting_type FROM system_settings WHERE setting_group <> 'sync'");
         $types = array_column($known, 'setting_type', 'setting_key');

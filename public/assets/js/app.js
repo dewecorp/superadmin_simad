@@ -18,6 +18,7 @@
         initFlash();
         initAutoModal();
         initFileNames();
+        initAvatarUploads();
         initFeatureSelectAll();
         initCheckAll();
         initJakartaClock();
@@ -262,6 +263,9 @@
         }
         flashes.forEach((flash, index) => {
             const iconMap = { success: 'success', error: 'error', warning: 'warning', info: 'info' };
+            // Success/info notifications close themselves. Update-related
+            // success messages (sticky) stay visible until dismissed.
+            const autoClose = flash.sticky !== true && (flash.type === 'success' || flash.type === 'info');
             setTimeout(() => {
                 Swal.fire({
                     icon: iconMap[flash.type] || 'info',
@@ -269,6 +273,11 @@
                     text: flash.message || '',
                     confirmButtonColor: '#0b2b4e',
                     confirmButtonText: 'Mengerti',
+                    showConfirmButton: !autoClose,
+                    showCloseButton: !autoClose,
+                    timer: autoClose ? 2600 : undefined,
+                    timerProgressBar: autoClose,
+                    toast: false,
                 });
             }, index * 250);
         });
@@ -444,6 +453,28 @@
             });
             boxes().forEach((item) => item.addEventListener('change', sync));
             sync();
+        });
+    }
+
+    function initAvatarUploads() {
+        $$('[data-avatar-input]').forEach((input) => {
+            input.addEventListener('change', () => {
+                const file = input.files?.[0];
+                if (!file) return;
+                const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+                if (!allowed.includes(file.type) || file.size > 2 * 1024 * 1024) {
+                    input.value = '';
+                    return;
+                }
+                const root = input.closest('.rounded-xl') || input.parentElement?.parentElement;
+                const preview = root?.querySelector('[data-avatar-preview]');
+                const initial = root?.querySelector('[data-avatar-initial]');
+                if (preview) {
+                    preview.src = URL.createObjectURL(file);
+                    preview.classList.remove('hidden');
+                }
+                if (initial) initial.classList.add('hidden');
+            });
         });
     }
 

@@ -30,7 +30,7 @@ $extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) 
         </div>
         <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-status">Status</label><select id="pk-status" name="status" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"><option value="draft" <?= selected($package['status'] ?? 'draft', 'draft') ?>>Draf</option><option value="active" <?= selected($package['status'] ?? '', 'active') ?>>Aktif</option><option value="inactive" <?= selected($package['status'] ?? '', 'inactive') ?>>Tidak Aktif</option></select></div>
         <div class="sm:col-span-2 grid gap-2 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-2">
-            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="is_internal" value="1" <?= !empty($package['is_internal']) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300"><span><strong class="text-slate-800">Paket Internal</strong><br>Semua fitur aktif milik Owner, tanpa tagihan langganan.</span></label>
+            <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="is_internal" value="1" <?= !empty($package['is_internal']) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300"><span><strong class="text-slate-800">Paket Internal</strong><br>Fitur mengikuti centang di bawah, tanpa tagihan langganan.</span></label>
             <label class="flex items-start gap-2 text-xs text-slate-600"><input type="checkbox" name="is_trial" value="1" <?= !empty($package['is_trial']) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300"><span><strong class="text-slate-800">Paket Trial</strong><br>Kombinasi fitur terbatas sesuai centang di bawah.</span></label>
         </div>
         <div><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-promo">Harga promo</label><input id="pk-promo" name="promo_price" type="text" inputmode="numeric" data-money required value="<?= e((int) ($package['promo_price'] ?? 0)) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm"></div>
@@ -81,7 +81,7 @@ $extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) 
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <p class="mt-1 text-[10px] text-slate-400">Hanya fitur berstatus aktif yang dapat dipilih. Paket Internal otomatis menerima seluruh fitur aktif.</p>
+                <p class="mt-1 text-[10px] text-slate-400">Hanya fitur berstatus aktif yang dapat dipilih. Paket Internal juga mengikuti centang fitur dan bisa dikurangi.</p>
             <?php endif; ?>
         </div>
         <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-features">Fasilitas teks tambahan <span class="font-normal text-slate-400">(opsional, satu per baris)</span></label><textarea id="pk-features" name="features" rows="3" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono text-xs"><?= e(implode("\n", $extraFeatures)) ?></textarea></div>

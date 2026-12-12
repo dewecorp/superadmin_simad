@@ -1,5 +1,7 @@
 <?php
 use App\Core\Auth;
+use App\Core\BrandingLogo;
+use App\Core\Settings;
 
 $can = static fn (string $permission): bool => Auth::can($permission);
 $isActive = static function (array $prefixes): bool {
@@ -8,8 +10,10 @@ $isActive = static function (array $prefixes): bool {
     }
     return false;
 };
-$active = static fn (array $prefixes): string => $isActive($prefixes) ? 'bg-white/10 text-white' : 'text-slate-300 hover:bg-white/5 hover:text-white';
+$active = static fn (array $prefixes): string => $isActive($prefixes) ? 'bg-white/15 text-white shadow-sm ring-1 ring-inset ring-white/10 before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-emerald-300' : 'text-slate-300 hover:bg-white/[0.08] hover:text-white';
 $icon = static fn (string $name): string => '<i data-lucide="' . e($name) . '" class="h-[18px] w-[18px] shrink-0"></i>';
+$businessLogo = BrandingLogo::url();
+$appName = (string) Settings::get('business_name', config('app.name'));
 $groups = [
     [
         'label' => null,
@@ -63,11 +67,15 @@ $groups = [
     ],
 ];
 ?>
-<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-navy-950 text-slate-200 transition-all duration-200 lg:translate-x-0 lg:w-64" data-sidebar>
-    <div class="flex h-16 items-center gap-3 border-b border-white/10 px-5">
-        <div class="grid h-9 w-9 place-items-center rounded-xl bg-accent-500 text-sm font-bold text-navy-950">SB</div>
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col bg-gradient-to-b from-[#102a43] via-[#123451] to-[#0b2238] text-slate-200 shadow-2xl shadow-slate-950/20 transition-all duration-200 lg:translate-x-0 lg:w-64" data-sidebar>
+    <div class="flex h-16 items-center gap-3 border-b border-white/10 bg-white/[0.035] px-5">
+        <?php if ($businessLogo): ?>
+            <div class="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-white/20"><img src="<?= e($businessLogo) ?>" alt="Logo <?= e($appName) ?>" class="max-h-full max-w-full object-contain"></div>
+        <?php else: ?>
+            <div class="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-emerald-300 to-teal-400 text-sm font-bold text-[#102a43] shadow-sm shadow-emerald-950/20">SB</div>
+        <?php endif; ?>
         <div class="min-w-0 sidebar-label">
-            <p class="truncate text-sm font-semibold text-white">SIMAD Business</p>
+            <p class="truncate text-sm font-semibold tracking-tight text-white"><?= e($appName) ?></p>
             <p class="truncate text-[11px] text-slate-400">Super Admin</p>
         </div>
         <button type="button" class="ml-auto rounded-lg p-2 text-slate-400 hover:bg-white/10 hover:text-white lg:hidden" data-sidebar-close aria-label="Tutup menu">
@@ -82,11 +90,11 @@ $groups = [
             if (!$visible) continue;
             ?>
             <?php if ($group['label']): ?>
-                <p class="sidebar-label mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-widest text-slate-500"><?= e($group['label']) ?></p>
+                <p class="sidebar-label mb-1 mt-5 px-3 text-[10px] font-semibold uppercase tracking-widest text-slate-400/80"><?= e($group['label']) ?></p>
             <?php endif; ?>
             <div class="space-y-1">
                 <?php foreach ($visible as $item): ?>
-                    <a href="<?= e(url($item['url'])) ?>" class="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium <?= $active($item['prefixes']) ?>" title="<?= e($item['label']) ?>"<?= $isActive($item['prefixes']) ? ' data-sidebar-active' : '' ?>>
+                    <a href="<?= e(url($item['url'])) ?>" class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors duration-150 <?= $active($item['prefixes']) ?>" title="<?= e($item['label']) ?>"<?= $isActive($item['prefixes']) ? ' data-sidebar-active' : '' ?>>
                         <?= $icon($item['icon']) ?>
                         <span class="sidebar-label truncate"><?= e($item['label']) ?></span>
                     </a>

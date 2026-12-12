@@ -393,19 +393,15 @@ final class LicenseService
 
     public static function packageFeatureCodes(array $package): array
     {
-        if ((int) ($package['is_internal'] ?? 0) === 1) {
-            $rows = Database::fetchAll(
-                "SELECT code FROM features WHERE deleted_at IS NULL AND status = 'active' ORDER BY code"
-            );
-        } else {
-            $rows = Database::fetchAll(
-                "SELECT f.code FROM package_features pf
-                 JOIN features f ON f.id = pf.feature_id
-                 WHERE pf.package_id = ? AND f.deleted_at IS NULL AND f.status = 'active'
-                 ORDER BY f.code",
-                [(int) $package['id']]
-            );
-        }
+        // Internal packages also use explicit feature assignments. Reducing an
+        // internal package must remove features for its installations.
+        $rows = Database::fetchAll(
+            "SELECT f.code FROM package_features pf
+             JOIN features f ON f.id = pf.feature_id
+             WHERE pf.package_id = ? AND f.deleted_at IS NULL AND f.status = 'active'
+             ORDER BY f.code",
+            [(int) $package['id']]
+        );
         return array_values(array_unique(array_map(static fn ($row) => (string) $row['code'], $rows)));
     }
 

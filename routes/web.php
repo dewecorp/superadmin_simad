@@ -165,6 +165,7 @@ $router->get('/reports/print', [ReportController::class, 'printView'], ['auth', 
 
 // Settings, admins, audit, backup
 $router->get('/settings', [SettingController::class, 'index'], ['auth', 'permission:settings.view']);
+$router->get('/branding-logo', [App\Core\BrandingLogo::class, 'serve']);
 $router->post('/settings', [SettingController::class, 'update'], ['auth', 'permission:settings.manage']);
 $router->get('/system/update/status', [SystemUpdateController::class, 'status'], ['auth', 'permission:settings.manage']);
 $router->post('/system/update', [SystemUpdateController::class, 'apply'], ['auth', 'permission:settings.manage']);
@@ -182,6 +183,7 @@ $router->post('/admins/{id}/update', [AdminController::class, 'update'], ['auth'
 $router->post('/admins/{id}/roles', [AdminController::class, 'updateRoles'], ['auth', 'permission:admins.manage']);
 $router->post('/admins/{id}/status', [AdminController::class, 'toggleStatus'], ['auth', 'permission:admins.manage']);
 $router->post('/profile', [AdminController::class, 'updateProfile'], ['auth']);
+$router->get('/admin-avatar/{id}', [App\Core\AdminAvatar::class, 'serve'], ['auth']);
 
 // Notifications + global search
 $router->get('/notifications', [NotificationController::class, 'index'], ['auth']);

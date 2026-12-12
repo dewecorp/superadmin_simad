@@ -1,5 +1,6 @@
 <?php
 use App\Core\Auth;
+use App\Core\BrandingLogo;
 use App\Core\Flash;
 use App\Core\Settings;
 
@@ -13,6 +14,7 @@ try {
     $appVersion = null;
 }
 $pageTitle = $title ?? 'Dashboard';
+$businessLogo = BrandingLogo::url();
 $notifications = [];
 $unreadCount = 0;
 if ($admin) {
@@ -33,6 +35,10 @@ if ($admin) {
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <title><?= e($pageTitle) ?> · <?= e($appName) ?></title>
+    <?php if ($businessLogo): ?>
+    <link rel="icon" href="<?= e($businessLogo) ?>" type="<?= str_ends_with((string) parse_url($businessLogo, PHP_URL_PATH), '.ico') ? 'image/x-icon' : 'image/png' ?>">
+    <link rel="apple-touch-icon" href="<?= e($businessLogo) ?>">
+    <?php endif; ?>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -42,12 +48,13 @@ if ($admin) {
                         navy: { 50:'#f1f5f9', 100:'#e2e8f0', 600:'#1d4a75', 700:'#123a5f', 800:'#0d3050', 900:'#0b2b4e', 950:'#071d35' },
                         accent: { 50:'#ecfdf5', 100:'#d1fae5', 500:'#10b981', 600:'#059669', 700:'#047857' }
                     },
-                    fontFamily: { sans: ['Inter','ui-sans-serif','system-ui','Segoe UI','sans-serif'] },
+                    fontFamily: { sans: ['Plus Jakarta Sans','Inter','ui-sans-serif','system-ui','Segoe UI','sans-serif'] },
                     boxShadow: { card: '0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.04)' }
                 }
             }
         }
     </script>
+    <link rel="preload" href="<?= e(asset('fonts/plus-jakarta-sans-latin.woff2')) ?>" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
     <script src="<?= e(asset('vendor/sweetalert2.all.min.js')) ?>"></script>
     <script>window.Swal || document.write('<script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"><\/script>');</script>
