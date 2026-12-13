@@ -684,10 +684,18 @@ final class SystemUpdateService
     {
         $config = self::config();
         $base = rtrim((string) ($config['api_base'] ?? 'https://api.github.com'), '/');
-        $body = self::httpGet($base . $path, 2 * 1024 * 1024, [
+        $headers = [
             'Accept: application/vnd.github+json',
             'X-GitHub-Api-Version: 2022-11-28',
-        ]);
+        ];
+        foreach (['SIMAD_GITHUB_TOKEN', 'GITHUB_TOKEN'] as $key) {
+            $token = getenv($key);
+            if (is_string($token) && trim($token) !== '') {
+                $headers[] = 'Authorization: Bearer ' . trim($token);
+                break;
+            }
+        }
+        $body = self::httpGet($base . $path, 2 * 1024 * 1024, $headers);
         $data = json_decode($body, true);
         if (!is_array($data)) {
             throw new SystemUpdateException('Respons sumber pembaruan tidak valid.');

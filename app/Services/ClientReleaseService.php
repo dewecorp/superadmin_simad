@@ -27,7 +27,9 @@ use ZipArchive;
 final class ClientReleaseService
 {
     private const CACHE_FILE = 'client_release_check.json';
+    private const META_FILE = 'client_release_meta.json';
     private const CACHE_SECONDS = 300;
+    private const RATE_LIMIT_FALLBACK_SECONDS = 3600;
 
     private static ?array $config = null;
 
@@ -45,7 +47,7 @@ final class ClientReleaseService
     /**
      * Periksa rilis terbaru pada sumber resmi.
      *
-     * @return array{ok:bool,message:string,latest:?array,imported:?array,available:bool,cached:bool,checked_at:string}
+     * @return array{ok:bool,message:string,latest:?array,imported:?array,available:bool,cached:bool,stale:bool,checked_at:string}
      */
     public static function check(bool $fresh = false): array
     {
@@ -54,6 +56,13 @@ final class ClientReleaseService
             && (int) $cache['checked_at_unix'] > time() - self::CACHE_SECONDS) {
             $cache['cached'] = true;
             return $cache;
+        }
+
+        // Jangan tembak GitHub berulang saat rate limit masih berjalan.
+        $meta = self::readMeta();
+        $blockedUntil = (int) ($meta['rate_limited_until'] ?? 0);
+        if ($blockedUntil > time() && is_array($cache['latest'] ?? null) && $cache['latest'] !== []) {
+            return self::staleResult($cache, self::rateLimitMessage($blockedUntil));
         }
 
         try {
@@ -66,24 +75,66 @@ final class ClientReleaseService
                 'imported' => $imported,
                 'available' => $imported === null,
                 'cached' => false,
+                'stale' => false,
                 'checked_at' => date(DATE_ATOM),
                 'checked_at_unix' => time(),
             ];
         } catch (Throwable $e) {
-            $result = [
-                'ok' => false,
-                'message' => $e->getMessage(),
-                'latest' => $cache['latest'] ?? null,
-                'imported' => $cache['imported'] ?? null,
-                'available' => false,
-                'cached' => $cache !== null,
-                'checked_at' => date(DATE_ATOM),
-                'checked_at_unix' => time(),
-            ];
+            // Gangguan sesaat (rate limit / outage) tidak boleh mengosongkan
+            // halaman. Tampilkan data terakhir yang sudah tervalidasi.
+            if (is_array($cache['latest'] ?? null) && $cache['latest'] !== []) {
+                $result = self::staleResult($cache, $e->getMessage());
+            } else {
+                $result = [
+                    'ok' => false,
+                    'message' => $e->getMessage(),
+                    'latest' => null,
+                    'imported' => null,
+                    'available' => false,
+                    'cached' => false,
+                    'stale' => false,
+                    'checked_at' => date(DATE_ATOM),
+                    'checked_at_unix' => time(),
+                ];
+            }
         }
 
         self::writeCache($result);
         return $result;
+    }
+
+    /**
+     * Data terakhir yang valid, dipakai saat sumber sedang tidak bisa dihubungi.
+     */
+    private static function staleResult(array $cache, string $reason): array
+    {
+        try {
+            $latest = self::normalizeLatest((array) ($cache['latest'] ?? []));
+        } catch (Throwable) {
+            return [
+                'ok' => false,
+                'message' => $reason,
+                'latest' => null,
+                'imported' => null,
+                'available' => false,
+                'cached' => false,
+                'stale' => false,
+                'checked_at' => date(DATE_ATOM),
+                'checked_at_unix' => time(),
+            ];
+        }
+        $imported = self::findImported($latest['sha']);
+        return [
+            'ok' => true,
+            'message' => 'Menampilkan data terakhir. ' . $reason,
+            'latest' => $latest,
+            'imported' => $imported,
+            'available' => $imported === null,
+            'cached' => true,
+            'stale' => true,
+            'checked_at' => date(DATE_ATOM),
+            'checked_at_unix' => time(),
+        ];
     }
 
     public static function clearCache(): void
@@ -91,6 +142,17 @@ final class ClientReleaseService
         $path = self::privatePath(self::CACHE_FILE);
         if (is_file($path)) {
             @unlink($path);
+        }
+        // Pemeriksaan manual boleh mencoba sekali lagi, tetapi ETag dan data
+        // commit terakhir dipertahankan agar kuota tetap hemat.
+        $meta = self::readMeta();
+        if (array_key_exists('rate_limited_until', $meta)) {
+            $meta['rate_limited_until'] = null;
+            $metaPath = self::privatePath(self::META_FILE);
+            $json = json_encode($meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            if (is_string($json)) {
+                @file_put_contents($metaPath, $json, LOCK_EX);
+            }
         }
     }
 
@@ -114,7 +176,7 @@ final class ClientReleaseService
 
         // Jangan pernah memercayai commit dari input pengguna: cocokkan dengan
         // commit resmi terbaru yang baru saja divalidasi.
-        $latest = self::latestCommit();
+        $latest = self::latestCommitForImport();
         if (!hash_equals($latest['sha'], $sha)) {
             throw new ClientReleaseException('Rilis sumber berubah. Periksa ulang sebelum menerbitkan.');
         }
@@ -288,7 +350,10 @@ final class ClientReleaseService
     }
 
     /**
-     * @return array{sha:string,short:string,version:string,date:string,message:string,subject:string}
+     * Ambil commit terbaru. Prioritas: API GitHub (token + ETag), lalu feed
+     * Atom publik saat API kena rate limit.
+     *
+     * @return array{sha:string,short:string,version:string,date:string,message:string,subject:string,source:string}
      */
     private static function latestCommit(): array
     {
@@ -302,7 +367,79 @@ final class ClientReleaseService
             throw new ClientReleaseException('Cabang rilis tidak valid.');
         }
 
-        $data = self::apiJson('/repos/' . $repo . '/commits/' . rawurlencode($branch));
+        $meta = self::readMeta();
+        $blockedUntil = (int) ($meta['rate_limited_until'] ?? 0);
+        if ($blockedUntil > time()) {
+            if (is_array($meta['latest'] ?? null) && $meta['latest'] !== []) {
+                return self::normalizeLatest($meta['latest']);
+            }
+            throw new ClientReleaseException(self::rateLimitMessage($blockedUntil));
+        }
+
+        $headers = [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+        ];
+        $token = self::githubToken();
+        if ($token !== '') {
+            $headers[] = 'Authorization: Bearer ' . $token;
+        }
+        // Conditional request: balasan 304 tidak dihitung sebagai pemakaian
+        // rate limit, jadi polling rutin nyaris tidak memakan kuota.
+        $hasEtag = !empty($meta['etag']) && is_array($meta['latest'] ?? null) && $meta['latest'] !== [];
+        if ($hasEtag) {
+            $headers[] = 'If-None-Match: ' . (string) $meta['etag'];
+        }
+
+        $base = rtrim((string) ($config['api_base'] ?? 'https://api.github.com'), '/');
+        $url = $base . '/repos/' . $repo . '/commits/' . rawurlencode($branch);
+        $response = self::httpRequest($url, 2 * 1024 * 1024, $headers, 20);
+
+        if ((int) $response['status'] === 304 && $hasEtag) {
+            return self::normalizeLatest((array) $meta['latest']);
+        }
+
+        if ((int) $response['status'] === 200) {
+            $data = json_decode($response['body'], true);
+            if (!is_array($data)) {
+                throw new ClientReleaseException('Respons sumber rilis tidak valid.');
+            }
+            if (isset($data['message'])) {
+                error_log('Client release API error: ' . (string) $data['message']);
+                throw new ClientReleaseException('Sumber rilis resmi sedang tidak dapat diakses.');
+            }
+            $latest = self::latestFromCommitData($data);
+            self::updateMeta([
+                'etag' => $response['headers']['etag'] ?? null,
+                'latest' => $latest,
+                'rate_limited_until' => null,
+            ]);
+            return $latest;
+        }
+
+        if ((int) $response['status'] === 401) {
+            throw new ClientReleaseException('Token GitHub ditolak. Periksa environment SIMAD_GITHUB_TOKEN.');
+        }
+        if ((int) $response['status'] === 404) {
+            throw new ClientReleaseException('Repositori atau cabang rilis tidak ditemukan pada sumber resmi.');
+        }
+
+        if (self::isRateLimited($response)) {
+            $reset = (int) ($response['headers']['x-ratelimit-reset'] ?? 0);
+            if ($reset <= time()) {
+                $reset = time() + self::RATE_LIMIT_FALLBACK_SECONDS;
+            }
+            self::updateMeta(['rate_limited_until' => $reset]);
+            error_log('Client release GitHub rate limit reached; reset ' . $reset);
+            return self::latestCommitFromAtom($repo, $branch, self::rateLimitMessage($reset));
+        }
+
+        error_log('Client release HTTP status: ' . $response['status'] . ' for ' . $url);
+        throw new ClientReleaseException('Sumber rilis resmi menolak permintaan (HTTP ' . (int) $response['status'] . ').');
+    }
+
+    private static function latestFromCommitData(array $data): array
+    {
         $sha = strtolower((string) ($data['sha'] ?? ''));
         if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
             throw new ClientReleaseException('Data rilis dari sumber resmi tidak valid.');
@@ -324,7 +461,150 @@ final class ClientReleaseService
             'date' => $when->format('Y-m-d H:i:s'),
             'message' => $message,
             'subject' => mb_substr($subject, 0, 150),
+            'source' => 'api',
         ];
+    }
+
+    /**
+     * Fallback bebas rate limit API: feed Atom publik.
+     * Repositori tetap dikunci di config dan arsip dipatok ke SHA feed ini.
+     */
+    private static function latestCommitFromAtom(string $repo, string $branch, string $reason): array
+    {
+        if (!function_exists('simplexml_load_string')) {
+            throw new ClientReleaseException($reason);
+        }
+        $config = self::config();
+        $base = rtrim((string) ($config['web_base'] ?? 'https://github.com'), '/');
+        $url = $base . '/' . $repo . '/commits/' . rawurlencode($branch) . '.atom';
+        $response = self::httpRequest($url, 2 * 1024 * 1024, ['Accept: application/atom+xml'], 20);
+        if ((int) $response['status'] !== 200) {
+            error_log('Client release atom fallback HTTP status: ' . (int) $response['status']);
+            throw new ClientReleaseException($reason);
+        }
+        $xml = @simplexml_load_string($response['body']);
+        if ($xml === false || !isset($xml->entry[0])) {
+            throw new ClientReleaseException($reason);
+        }
+        $entry = $xml->entry[0];
+        $id = (string) ($entry->id ?? '');
+        if (!preg_match('/[0-9a-f]{40}/i', $id, $match)) {
+            $href = (string) ($entry->link['href'] ?? '');
+            if (!preg_match('/[0-9a-f]{40}/i', $href, $match)) {
+                throw new ClientReleaseException($reason);
+            }
+        }
+        self::assertTrustedAtomAuthor($entry);
+        $sha = strtolower($match[0]);
+        $when = self::jakarta((string) ($entry->updated ?? ''));
+        $subject = trim(html_entity_decode((string) ($entry->title ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $content = trim(html_entity_decode(strip_tags((string) ($entry->content ?? '')), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $message = $content !== '' ? $content : $subject;
+        if ($subject === '') {
+            $subject = 'Pembaruan SIMAD ' . $when->format('YmdHis');
+        }
+        error_log('Client release using Atom fallback for ' . $repo . '@' . $sha);
+        self::updateMeta(['latest' => [
+            'sha' => $sha,
+            'short' => substr($sha, 0, 7),
+            'version' => $when->format('YmdHis'),
+            'date' => $when->format('Y-m-d H:i:s'),
+            'message' => $message,
+            'subject' => mb_substr($subject, 0, 150),
+            'source' => 'atom',
+        ]]);
+
+        return [
+            'sha' => $sha,
+            'short' => substr($sha, 0, 7),
+            'version' => $when->format('YmdHis'),
+            'date' => $when->format('Y-m-d H:i:s'),
+            'message' => $message,
+            'subject' => mb_substr($subject, 0, 150),
+            'source' => 'atom',
+        ];
+    }
+
+    /**
+     * Saat sumber sedang gangguan, penerbitan masih boleh memakai commit
+     * terakhir yang sudah divalidasi (arsip diunduh dari host terpisah).
+     */
+    private static function latestCommitForImport(): array
+    {
+        try {
+            return self::latestCommit();
+        } catch (ClientReleaseException $e) {
+            $meta = self::readMeta();
+            if (is_array($meta['latest'] ?? null) && $meta['latest'] !== []) {
+                return self::normalizeLatest($meta['latest']);
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Feed Atom tidak membawa login GitHub, tetapi memuat email penulis.
+     * Tetap fail-closed terhadap penulis yang tidak dikenali.
+     */
+    private static function assertTrustedAtomAuthor(\SimpleXMLElement $entry): void
+    {
+        $config = self::config();
+        $allowedAuthors = array_map('strtolower', (array) ($config['allowed_authors'] ?? []));
+        $allowedEmails = array_map('strtolower', (array) ($config['allowed_author_emails'] ?? []));
+        if ($allowedAuthors === [] && $allowedEmails === []) {
+            return;
+        }
+        $name = strtolower(trim((string) ($entry->author->name ?? '')));
+        $email = strtolower(trim((string) ($entry->author->email ?? '')));
+        if ($email !== '' && in_array($email, $allowedEmails, true)) {
+            return;
+        }
+        if ($name !== '' && in_array($name, $allowedAuthors, true)) {
+            return;
+        }
+        error_log('Client release atom rejected untrusted author: ' . ($email !== '' ? $email : $name));
+        throw new ClientReleaseException('Rilis ditolak karena identitas penulis tidak dikenali.');
+    }
+
+    private static function normalizeLatest(array $latest): array
+    {
+        $sha = strtolower((string) ($latest['sha'] ?? ''));
+        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+            throw new ClientReleaseException('Data rilis terakhir tidak valid.');
+        }
+        $latest['sha'] = $sha;
+        $latest['short'] = substr($sha, 0, 7);
+        $latest['version'] = (string) ($latest['version'] ?? '');
+        $latest['date'] = (string) ($latest['date'] ?? '');
+        $latest['message'] = (string) ($latest['message'] ?? '');
+        $latest['subject'] = (string) ($latest['subject'] ?? '');
+        $latest['source'] = (string) ($latest['source'] ?? 'api');
+        return $latest;
+    }
+
+    private static function githubToken(): string
+    {
+        $config = self::config();
+        foreach ((array) ($config['token_env'] ?? []) as $key) {
+            $value = getenv((string) $key);
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+        return '';
+    }
+
+    private static function rateLimitMessage(int $reset): string
+    {
+        $when = '';
+        if ($reset > time()) {
+            $at = (new DateTimeImmutable('@' . $reset))->setTimezone(new DateTimeZone('Asia/Jakarta'));
+            $when = ' Coba lagi setelah ' . $at->format('H:i') . ' WIB.';
+        }
+        $hint = self::githubToken() === ''
+            ? ' Isi environment SIMAD_GITHUB_TOKEN (token baca repositori) agar batas naik ke 5.000/jam.'
+            : '';
+        return 'Batas akses GitHub tercapai.' . $when . $hint;
     }
 
     private static function assertTrustedAuthor(array $data): void
@@ -465,26 +745,26 @@ final class ClientReleaseService
         return $value->setTimezone(new DateTimeZone('Asia/Jakarta'));
     }
 
-    private static function apiJson(string $path): array
+    private static function isRateLimited(array $response): bool
     {
-        $config = self::config();
-        $base = rtrim((string) ($config['api_base'] ?? 'https://api.github.com'), '/');
-        $body = self::httpGet($base . $path, 2 * 1024 * 1024, [
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-        ]);
-        $data = json_decode($body, true);
-        if (!is_array($data)) {
-            throw new ClientReleaseException('Respons sumber rilis tidak valid.');
+        $status = (int) ($response['status'] ?? 0);
+        if ($status === 429) {
+            return true;
         }
-        if (isset($data['message'])) {
-            error_log('Client release API error: ' . (string) $data['message']);
-            throw new ClientReleaseException('Sumber rilis resmi sedang tidak dapat diakses.');
+        if ($status !== 403) {
+            return false;
         }
-        return $data;
+        $remaining = $response['headers']['x-ratelimit-remaining'] ?? null;
+        if ($remaining !== null && (int) $remaining === 0) {
+            return true;
+        }
+        return stripos((string) ($response['body'] ?? ''), 'rate limit') !== false;
     }
 
-    private static function httpGet(string $url, int $maxBytes, array $headers = []): string
+    /**
+     * @return array{status:int,body:string,headers:array<string,string>,error:?string}
+     */
+    private static function httpRequest(string $url, int $maxBytes, array $headers = [], int $timeout = 120): array
     {
         $config = self::config();
         $parts = parse_url($url);
@@ -499,6 +779,7 @@ final class ClientReleaseService
 
         $body = '';
         $sizeExceeded = false;
+        $responseHeaders = [];
         $handle = curl_init($url);
         if ($handle === false) {
             throw new ClientReleaseException('Koneksi ke sumber rilis tidak dapat dibuat.');
@@ -508,11 +789,19 @@ final class ClientReleaseService
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_MAXREDIRS => 0,
             CURLOPT_CONNECTTIMEOUT => 15,
-            CURLOPT_TIMEOUT => 120,
+            CURLOPT_TIMEOUT => $timeout,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'SIMAD-Release-Sync/1.0',
             CURLOPT_HTTPHEADER => array_merge(['Cache-Control: no-cache'], $headers),
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$responseHeaders): int {
+                $trimmed = trim($line);
+                $colon = strpos($trimmed, ':');
+                if ($colon !== false && $colon > 0) {
+                    $responseHeaders[strtolower(trim(substr($trimmed, 0, $colon)))] = trim(substr($trimmed, $colon + 1));
+                }
+                return strlen($line);
+            },
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$sizeExceeded, $maxBytes): int {
                 if (strlen($body) + strlen($chunk) > $maxBytes) {
                     $sizeExceeded = true;
@@ -538,11 +827,22 @@ final class ClientReleaseService
             error_log('Client release HTTP error: ' . $error);
             throw new ClientReleaseException('Sumber rilis resmi tidak dapat dihubungi.');
         }
-        if ($status !== 200) {
-            error_log('Client release HTTP status: ' . $status . ' for ' . $url);
+        return [
+            'status' => $status,
+            'body' => $body,
+            'headers' => $responseHeaders,
+            'error' => $error !== '' ? $error : null,
+        ];
+    }
+
+    private static function httpGet(string $url, int $maxBytes, array $headers = []): string
+    {
+        $response = self::httpRequest($url, $maxBytes, $headers, 120);
+        if ((int) $response['status'] !== 200) {
+            error_log('Client release HTTP status: ' . (int) $response['status'] . ' for ' . $url);
             throw new ClientReleaseException('Sumber rilis resmi menolak permintaan.');
         }
-        return $body;
+        return $response['body'];
     }
 
     private static function privatePath(string $file): string
@@ -557,6 +857,34 @@ final class ClientReleaseService
             throw new ClientReleaseException('Folder sementara rilis tidak dapat dibuat.');
         }
         return $directory . DIRECTORY_SEPARATOR . 'client-release-' . bin2hex(random_bytes(8)) . '.zip';
+    }
+
+    private static function readMeta(): array
+    {
+        $path = self::privatePath(self::META_FILE);
+        if (!is_file($path)) {
+            return [];
+        }
+        $raw = @file_get_contents($path);
+        if (!is_string($raw) || $raw === '') {
+            return [];
+        }
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : [];
+    }
+
+    private static function updateMeta(array $patch): void
+    {
+        $meta = array_merge(self::readMeta(), $patch);
+        $path = self::privatePath(self::META_FILE);
+        $directory = dirname($path);
+        if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+            return;
+        }
+        $json = json_encode($meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (is_string($json)) {
+            @file_put_contents($path, $json, LOCK_EX);
+        }
     }
 
     private static function readCache(): ?array

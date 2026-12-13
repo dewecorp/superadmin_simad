@@ -5,6 +5,7 @@ $canManage = Auth::can('releases.manage');
 $latest = $source['latest'] ?? null;
 $imported = $source['imported'] ?? null;
 $sourceOk = !empty($source['ok']);
+$sourceStale = !empty($source['stale']);
 $available = !empty($source['available']) && is_array($latest);
 
 $actions = '<a href="' . e(url('/updates/deployments')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Status distribusi</a>';
@@ -38,6 +39,8 @@ if ($canManage) {
         </div>
         <?php if (!$sourceOk): ?>
             <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Belum terhubung</span>
+        <?php elseif ($sourceStale): ?>
+            <span class="rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-semibold text-amber-700">Data terakhir</span>
         <?php elseif ($available): ?>
             <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">Rilis baru tersedia</span>
         <?php else: ?>
@@ -51,6 +54,11 @@ if ($canManage) {
                 <?php if ($canManage): ?><span class="block pt-1 text-amber-700">Klik <strong>Periksa sumber</strong> untuk mencoba lagi.</span><?php endif; ?>
             </div>
         <?php else: ?>
+            <?php if ($sourceStale): ?>
+                <div class="mb-3 rounded-xl bg-amber-50 p-3 text-xs leading-relaxed text-amber-800">
+                    <?= e((string) ($source['message'] ?? 'Menampilkan data terakhir.')) ?>
+                </div>
+            <?php endif; ?>
             <div class="grid gap-3 text-xs sm:grid-cols-3">
                 <div class="rounded-xl border border-slate-100 p-3">
                     <p class="text-[10px] uppercase tracking-wide text-slate-400">Versi sumber</p>

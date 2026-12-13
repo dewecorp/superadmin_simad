@@ -66,12 +66,53 @@ try {
         check('versi sumber berformat tanggal', (bool) preg_match('/^\d{14}$/', (string) ($latest['version'] ?? '')), (string) ($latest['version'] ?? ''));
         check('versi sumber diawali tahun berjalan', str_starts_with((string) ($latest['version'] ?? ''), '2026'), (string) ($latest['version'] ?? ''));
         check('status rilis terdeteksi', array_key_exists('available', $result));
+        $metaPath = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'client_release_meta.json';
+        $meta = json_decode((string) @file_get_contents($metaPath), true);
+        check('data commit terakhir tersimpan', is_array($meta) && !empty($meta['latest']['sha']));
+        if (($latest['source'] ?? 'api') === 'api') {
+            check('ETag sumber tersimpan', is_array($meta) && !empty($meta['etag']));
+        } else {
+            echo "  SKIP ETag tidak tersedia pada jalur Atom\n";
+        }
     } else {
         echo "  SKIP sumber resmi tidak dapat dihubungi: " . ($result['message'] ?? '') . "\n";
     }
 } catch (Throwable $e) {
     echo "  SKIP sumber resmi tidak dapat dihubungi: " . $e->getMessage() . "\n";
 }
+
+echo "Client release: ketahanan rate limit\n";
+$rateLimited = new ReflectionMethod(ClientReleaseService::class, 'isRateLimited');
+$rateLimited->setAccessible(true);
+check('403 dengan sisa kuota 0 dianggap rate limit', $rateLimited->invoke(null, ['status' => 403, 'body' => '{}', 'headers' => ['x-ratelimit-remaining' => '0']]));
+check('403 dengan pesan rate limit dianggap rate limit', $rateLimited->invoke(null, ['status' => 403, 'body' => '{"message":"API rate limit exceeded"}', 'headers' => []]));
+check('429 dianggap rate limit', $rateLimited->invoke(null, ['status' => 429, 'body' => '{}', 'headers' => []]));
+check('403 biasa bukan rate limit', !$rateLimited->invoke(null, ['status' => 403, 'body' => 'forbidden', 'headers' => []]));
+check('401 bukan rate limit', !$rateLimited->invoke(null, ['status' => 401, 'body' => 'bad credentials', 'headers' => []]));
+$rateMessage = new ReflectionMethod(ClientReleaseService::class, 'rateLimitMessage');
+$rateMessage->setAccessible(true);
+$message = (string) $rateMessage->invoke(null, time() + 600);
+check('pesan rate limit memuat jam coba lagi', str_contains($message, 'WIB'), $message);
+check('pesan rate limit menyarankan token', str_contains($message, 'SIMAD_GITHUB_TOKEN'), $message);
+
+$atomAuthor = new ReflectionMethod(ClientReleaseService::class, 'assertTrustedAtomAuthor');
+$atomAuthor->setAccessible(true);
+$officialAtom = simplexml_load_string('<feed xmlns="http://www.w3.org/2005/Atom"><entry><author><name></name><email>ibnuhasan3@gmail.com</email></author></entry></feed>');
+$foreignAtom = simplexml_load_string('<feed xmlns="http://www.w3.org/2005/Atom"><entry><author><name>orang lain</name><email>evil@example.com</email></author></entry></feed>');
+$atomOk = true;
+try {
+    $atomAuthor->invoke(null, $officialAtom->entry[0]);
+} catch (Throwable $e) {
+    $atomOk = false;
+}
+check('penulis Atom resmi diterima', $atomOk);
+$atomRejected = false;
+try {
+    $atomAuthor->invoke(null, $foreignAtom->entry[0]);
+} catch (ClientReleaseException $e) {
+    $atomRejected = str_contains($e->getMessage(), 'identitas penulis');
+}
+check('penulis Atom asing ditolak', $atomRejected);
 
 echo "Client release: rilis tersimpan konsisten\n";
 try {
