@@ -235,6 +235,9 @@ final class UpdateService
         if ($current === '' || $candidate === '') {
             return false;
         }
+        if ($current === $candidate) {
+            return true;
+        }
         if (!preg_match('/^\d+(\.\d+)*$/', $current) || !preg_match('/^\d+(\.\d+)*$/', $candidate)) {
             return false;
         }
@@ -247,6 +250,51 @@ final class UpdateService
             return false;
         }
         return self::compareVersions($current, $candidate) >= 0;
+    }
+
+    /**
+     * Sinkronkan deployment yang masih pending dengan versi aplikasi yang
+     * benar-benar dilaporkan instalasi. Ini penting karena updater manual SIMAD
+     * tidak selalu mengirim laporan installed eksplisit ke Superadmin.
+     */
+    public static function reconcileDeployments(?int $installationId = null): int
+    {
+        $sql = "SELECT ud.id, ud.installation_id, ud.release_id, ud.target_version, i.app_version
+                FROM update_deployments ud
+                JOIN installations i ON i.id = ud.installation_id
+                WHERE ud.status IN ('pending', 'downloading')
+                  AND ud.target_version IS NOT NULL AND ud.target_version <> ''
+                  AND i.app_version IS NOT NULL AND i.app_version <> ''";
+        $params = [];
+        if ($installationId !== null) {
+            $sql .= ' AND ud.installation_id = ?';
+            $params[] = $installationId;
+        }
+        $rows = Database::fetchAll($sql, $params);
+        if (!$rows) {
+            return 0;
+        }
+        $now = date('Y-m-d H:i:s');
+        $reconciled = 0;
+        foreach ($rows as $row) {
+            if (!self::installedAtLeast((string) $row['app_version'], (string) $row['target_version'])) {
+                continue;
+            }
+            Database::update('update_deployments', [
+                'status' => 'installed',
+                'installed_at' => $now,
+                'health_status' => 'ok',
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $row['id']]);
+            Database::update('installations', [
+                'current_release_id' => (int) $row['release_id'],
+                'last_update_status' => 'installed',
+                'maintenance_mode' => 0,
+                'updated_at' => $now,
+            ], 'id = ?', [(int) $row['installation_id']]);
+            $reconciled++;
+        }
+        return $reconciled;
     }
 
     /**

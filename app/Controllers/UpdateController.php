@@ -20,6 +20,7 @@ final class UpdateController extends Controller
     public function index(): void
     {
         $this->authorize('releases.view');
+        UpdateService::reconcileDeployments();
         $q = trim((string) $this->request->query('q', ''));
         $status = (string) $this->request->query('status', '');
         $channel = (string) $this->request->query('channel', '');
@@ -143,6 +144,7 @@ final class UpdateController extends Controller
         $release = Database::fetch('SELECT r.*, a.name AS creator_name FROM software_releases r LEFT JOIN admins a ON a.id = r.created_by WHERE r.id = ? AND r.deleted_at IS NULL', [(int) $id]);
         if (!$release) $this->abort(404, 'Rilis tidak ditemukan.');
         $files = Database::fetchAll('SELECT * FROM release_files WHERE release_id = ? ORDER BY id', [(int) $id]);
+        UpdateService::reconcileDeployments();
         $deployments = Database::fetchAll(
             'SELECT ud.*, i.installation_id AS installation_public_id, i.name AS installation_name, i.domain, c.name AS customer_name
              FROM update_deployments ud JOIN installations i ON i.id = ud.installation_id JOIN customers c ON c.id = i.customer_id
@@ -387,6 +389,7 @@ final class UpdateController extends Controller
     public function deployments(): void
     {
         $this->authorize('releases.view');
+        UpdateService::reconcileDeployments();
         $status = (string) $this->request->query('status', '');
         $page = max(1, (int) $this->request->query('page', 1));
         $where = ['1 = 1'];

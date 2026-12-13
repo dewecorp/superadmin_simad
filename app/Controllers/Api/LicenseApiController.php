@@ -169,6 +169,7 @@ final class LicenseApiController extends Controller
             $fields['monitoring_consent'] = $consent ? 1 : 0;
         }
         Database::update('installations', $fields, 'id = ?', [(int) $installation['id']]);
+        UpdateService::reconcileDeployments((int) $installation['id']);
 
         $effectiveConsent = $consent ?? ((int) $installation['monitoring_consent'] === 1);
         $recorded = false;

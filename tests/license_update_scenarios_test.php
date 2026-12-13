@@ -253,6 +253,14 @@ try {
     ]);
     $event = Database::fetch('SELECT * FROM simad_update_clients WHERE installation_id = ? ORDER BY id DESC LIMIT 1', [$ids['installation']]);
     $assert('client event recorded', $event && $event['action'] === 'install' && (int) $event['signature_verified'] === 1 && (int) $event['checksum_verified'] === 1);
+
+    echo "Scenario 18: reported app version reconciles pending deployment\n";
+    Database::update('installations', ['app_version' => $versionBase], 'id = ?', [$ids['installation']]);
+    $reconciled = UpdateService::reconcileDeployments((int) $ids['installation']);
+    $deployment = Database::fetch('SELECT status FROM update_deployments WHERE id = ?', [$ids['deployment']]);
+    $installation = Database::fetch('SELECT last_update_status FROM installations WHERE id = ?', [$ids['installation']]);
+    $assert('pending deployment marked installed', $reconciled >= 1 && $deployment && $deployment['status'] === 'installed');
+    $assert('installation records installed status', $installation && $installation['last_update_status'] === 'installed');
 } finally {
     if ($ids['installation'] > 0) {
         Database::delete('simad_update_clients', 'installation_id = ?', [$ids['installation']]);
