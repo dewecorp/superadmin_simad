@@ -76,6 +76,39 @@ date_default_timezone_set((string) config('app.timezone', 'Asia/Jakarta'));
 if (session_status() !== PHP_SESSION_ACTIVE) {
     $secure = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
+    $sessionLifetime = (int) config('session.lifetime', 7200);
+    // Simpan berkas sesi lebih lama dari batas idle aplikasi. Tanpa ini PHP
+    // memakai session.gc_maxlifetime hosting (sering 1440 detik), sehingga
+    // admin logout sendiri sebelum 2 jam.
+    $sessionStorageLifetime = max($sessionLifetime + 3600, 86400);
+
+    $sessionDir = null;
+    $candidates = [
+        SBM_STORAGE . DIRECTORY_SEPARATOR . 'cache' . DIRECTORY_SEPARATOR . 'sessions',
+        SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'sessions',
+        rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR
+            . 'sbm-sessions-' . substr(sha1(SBM_ROOT), 0, 12),
+    ];
+    foreach ($candidates as $candidate) {
+        if (!is_dir($candidate)) {
+            @mkdir($candidate, 0775, true);
+        }
+        @chmod($candidate, 0775);
+        $probe = $candidate . DIRECTORY_SEPARATOR . 'write-test-' . bin2hex(random_bytes(4));
+        $ok = @file_put_contents($probe, '1', LOCK_EX) === 1;
+        @unlink($probe);
+        if ($ok) {
+            $sessionDir = $candidate;
+            break;
+        }
+    }
+
+    if ($sessionDir !== null) {
+        session_save_path($sessionDir);
+    }
+    ini_set('session.gc_probability', '0');
+    ini_set('session.gc_maxlifetime', (string) $sessionStorageLifetime);
+
     session_name((string) config('session.name', 'SBM_SESSION'));
     session_set_cookie_params([
         'lifetime' => 0,
@@ -88,6 +121,17 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     ini_set('session.use_strict_mode', '1');
     ini_set('session.use_only_cookies', '1');
     session_start();
+
+    // GC PHP dimatikan agar tidak memakai batas hosting yang pendek. Bersihkan
+    // berkas sesi sendiri berdasarkan masa simpan, bukan masa idle.
+    if ($sessionDir !== null && random_int(1, 100) <= 5) {
+        $cutoff = time() - ($sessionStorageLifetime + 3600);
+        foreach ((array) @glob($sessionDir . DIRECTORY_SEPARATOR . 'sess_*') as $file) {
+            if (is_file($file) && @filemtime($file) < $cutoff) {
+                @unlink($file);
+            }
+        }
+    }
 }
 
 $debug = (bool) config('app.debug', false);

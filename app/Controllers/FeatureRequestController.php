@@ -144,16 +144,50 @@ final class FeatureRequestController extends Controller
         $grants = $targetLicense ? LicenseService::grantedFeatures((int) $targetLicense['id']) : [];
         $grantedIds = array_map(static fn ($grant) => (int) $grant['feature_id'], $grants);
         $availableFeatures = [];
+        $customerPackageCodes = [];
         if ($targetLicense) {
-            $sql = "SELECT id, code, name, module, category FROM features
-                    WHERE deleted_at IS NULL AND status = 'active'";
+            $package = Database::fetch(
+                'SELECT id FROM packages WHERE id = ? AND deleted_at IS NULL',
+                [(int) $targetLicense['package_id']]
+            );
+            if ($package) {
+                $customerPackageCodes = LicenseService::packageFeatureCodes($package);
+            }
+            $sql = "SELECT f.id, f.code, f.name, f.module, f.category, f.first_seen_at,
+                           (SELECT COUNT(*) FROM package_features pf WHERE pf.feature_id = f.id) AS package_count
+                    FROM features f
+                    WHERE f.deleted_at IS NULL AND f.status = 'active'";
             $params = [];
             if ($grantedIds) {
-                $sql .= ' AND id NOT IN (' . implode(',', array_fill(0, count($grantedIds), '?')) . ')';
+                $sql .= ' AND f.id NOT IN (' . implode(',', array_fill(0, count($grantedIds), '?')) . ')';
                 $params = $grantedIds;
             }
-            $sql .= ' ORDER BY name';
+            $sql .= ' ORDER BY f.name';
             $availableFeatures = Database::fetchAll($sql, $params);
+
+            // Tandai fitur baru (belum masuk paket mana pun atau muncul setelah
+            // permintaan dibuat) dan fitur yang sudah tersedia di paket
+            // pelanggan agar tidak salah pilih saat memberi fitur.
+            $packageLookup = array_fill_keys($customerPackageCodes, true);
+            $requestCreated = (int) strtotime((string) $request['created_at']);
+            foreach ($availableFeatures as &$feature) {
+                $feature['package_count'] = (int) $feature['package_count'];
+                $firstSeen = (int) strtotime((string) $feature['first_seen_at']);
+                $feature['is_new'] = $feature['package_count'] === 0
+                    || ($requestCreated > 0 && $firstSeen > $requestCreated);
+                $feature['in_package'] = isset($packageLookup[(string) $feature['code']]);
+            }
+            unset($feature);
+
+            usort($availableFeatures, static function (array $a, array $b): int {
+                if ($a['is_new'] !== $b['is_new']) {
+                    return $a['is_new'] ? -1 : 1;
+                }
+                if ($a['in_package'] !== $b['in_package']) {
+                    return $a['in_package'] ? 1 : -1;
+                }
+                return strcasecmp((string) $a['name'], (string) $b['name']);
+            });
         }
         $this->view('features/show', [
             'title' => $request['request_number'],

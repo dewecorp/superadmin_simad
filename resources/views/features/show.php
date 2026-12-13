@@ -113,8 +113,24 @@ $canManage = Auth::can('features.manage');
             <label for="grant-feature" class="mb-1.5 block text-[11px] font-medium text-slate-700">Fitur hasil pengembangan</label>
             <select id="grant-feature" name="feature_id" required class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px]">
                 <option value="">Pilih fitur aktif</option>
-                <?php foreach ($availableFeatures as $feature): ?><option value="<?= (int) $feature['id'] ?>"><?= e($feature['name']) ?> · <?= e($feature['code']) ?></option><?php endforeach; ?>
+                <?php
+                $newFeatures = array_values(array_filter($availableFeatures, static fn ($f) => !empty($f['is_new'])));
+                $otherFeatures = array_values(array_filter($availableFeatures, static fn ($f) => empty($f['is_new'])));
+                ?>
+                <?php if ($newFeatures): ?>
+                <optgroup label="Fitur BARU"><?php foreach ($newFeatures as $feature): ?>
+                    <option value="<?= (int) $feature['id'] ?>">BARU · <?= e($feature['name']) ?> · <?= e($feature['code']) ?></option>
+                <?php endforeach; ?></optgroup>
+                <?php endif; ?>
+                <?php if ($otherFeatures): ?>
+                <optgroup label="Fitur lain">
+                    <?php foreach ($otherFeatures as $feature): ?>
+                    <option value="<?= (int) $feature['id'] ?>"><?= e($feature['name']) ?> · <?= e($feature['code']) ?><?= !empty($feature['in_package']) ? ' · sudah ada di paket' : ' · belum ada di paket' ?></option>
+                    <?php endforeach; ?>
+                </optgroup>
+                <?php endif; ?>
             </select>
+            <?php if (!empty($availableFeatures)): ?><p class="mt-1 text-[10px] text-slate-500"><span class="font-semibold text-emerald-700">BARU</span> = fitur muncul setelah permintaan ini dibuat atau belum masuk paket mana pun. Label <span class="font-medium">sudah ada di paket</span> berarti fitur sudah tersedia pada paket pelanggan saat ini.</p><?php endif; ?>
             <?php if (empty($availableFeatures)): ?><p class="mt-1 text-[10px] text-amber-700">Tidak ada fitur aktif yang belum diberikan. Aktifkan fitur baru di <a href="<?= e(url('/feature-registry')) ?>" class="font-semibold hover:underline">Katalog Fitur</a> setelah manifest SIMAD disinkronkan.</p><?php endif; ?>
         </div>
         <div>

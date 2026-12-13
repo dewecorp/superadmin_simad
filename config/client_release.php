@@ -29,11 +29,11 @@ return [
     // Berkas inti yang wajib ada di setiap arsip rilis SIMAD.
     // Catatan: admin/update_center.php dan features/update_client.php sudah
     // dihapus dari repositori SIMAD (commit "update sistem") dan digantikan
-    // admin/update_github.php. Jangan menambahkan berkas yang sudah tidak ada.
+    // admin/perbarui_aplikasi.php. Jangan menambahkan berkas yang sudah tidak ada.
     'required_entries' => [
         'index.php',
         'login.php',
-        'admin/update_github.php',
+        'admin/perbarui_aplikasi.php',
         'features/license.php',
         'features/gate.php',
         'features/client.php',
