@@ -722,6 +722,7 @@ final class SystemUpdateService
 
         $body = '';
         $sizeExceeded = false;
+        $responseHeaders = [];
         $handle = curl_init($url);
         if ($handle === false) {
             throw new SystemUpdateException('Koneksi pembaruan tidak dapat dibuat.');
@@ -736,6 +737,17 @@ final class SystemUpdateService
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'SIMAD-System-Update/1.0',
             CURLOPT_HTTPHEADER => array_merge(['Cache-Control: no-cache'], $headers),
+            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$responseHeaders): int {
+                $length = strlen($line);
+                $colon = strpos($line, ':');
+                if ($colon !== false) {
+                    $name = strtolower(trim(substr($line, 0, $colon)));
+                    if ($name !== '') {
+                        $responseHeaders[$name] = trim(substr($line, $colon + 1));
+                    }
+                }
+                return $length;
+            },
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$sizeExceeded, $maxBytes): int {
                 if (strlen($body) + strlen($chunk) > $maxBytes) {
                     $sizeExceeded = true;
@@ -763,9 +775,56 @@ final class SystemUpdateService
         }
         if ($status !== 200) {
             error_log('System update HTTP status: ' . $status . ' for ' . $url);
-            throw new SystemUpdateException('Sumber pembaruan menolak permintaan.');
+            throw new SystemUpdateException(self::httpErrorMessage($host, $status, $responseHeaders, $body));
         }
         return $body;
+    }
+
+    /**
+     * Pesan kegagalan HTTP yang bisa ditindaklanjuti. Khusus GitHub API,
+     * tampilkan sisa waktu tunggu saat kuota permintaan habis.
+     */
+    private static function httpErrorMessage(string $host, int $status, array $headers, string $body, ?int $now = null): string
+    {
+        if ($host !== 'api.github.com') {
+            return 'Sumber pembaruan menolak permintaan (HTTP ' . $status . ').';
+        }
+
+        $remaining = isset($headers['x-ratelimit-remaining']) && is_numeric($headers['x-ratelimit-remaining'])
+            ? (int) $headers['x-ratelimit-remaining']
+            : null;
+        $reset = isset($headers['x-ratelimit-reset']) && is_numeric($headers['x-ratelimit-reset'])
+            ? (int) $headers['x-ratelimit-reset']
+            : 0;
+        $retryAfter = isset($headers['retry-after']) && is_numeric($headers['retry-after'])
+            ? max(0, (int) $headers['retry-after'])
+            : 0;
+        $rateLimited = $status === 429
+            || $retryAfter > 0
+            || ($remaining !== null && $remaining <= 0)
+            || ($status === 403 && stripos($body, 'rate limit') !== false);
+
+        if ($rateLimited) {
+            $now = $now ?? time();
+            $seconds = max(0, $reset > 0 ? $reset - $now : 0, $retryAfter);
+            if ($seconds <= 0) {
+                return 'Kuota permintaan GitHub habis. Coba lagi beberapa saat lagi.';
+            }
+            $minutes = max(1, (int) ceil($seconds / 60));
+            $clock = $reset > 0 ? date('H:i', $reset) . ' WIB' : '';
+            return 'Kuota permintaan GitHub habis. Coba lagi dalam ' . $minutes . ' menit'
+                . ($clock !== '' ? ' (sekitar ' . $clock . ')' : '')
+                . '. Pasang SIMAD_GITHUB_TOKEN agar kuota menjadi 5.000/jam.';
+        }
+
+        if ($status === 401) {
+            return 'Token GitHub ditolak. Periksa SIMAD_GITHUB_TOKEN pada server.';
+        }
+        if ($status === 404) {
+            return 'Repositori atau cabang pembaruan tidak ditemukan.';
+        }
+
+        return 'Sumber pembaruan menolak permintaan (HTTP ' . $status . ').';
     }
 
     private static function localVersionData(): array

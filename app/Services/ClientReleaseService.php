@@ -596,15 +596,19 @@ final class ClientReleaseService
 
     private static function rateLimitMessage(int $reset): string
     {
+        $left = $reset - time();
+        $wait = '';
         $when = '';
-        if ($reset > time()) {
+        if ($left > 0) {
+            $minutes = max(1, (int) ceil($left / 60));
+            $wait = ' Coba lagi dalam ' . $minutes . ' menit.';
             $at = (new DateTimeImmutable('@' . $reset))->setTimezone(new DateTimeZone('Asia/Jakarta'));
-            $when = ' Coba lagi setelah ' . $at->format('H:i') . ' WIB.';
+            $when = ' Perkiraan pulih ' . $at->format('H:i') . ' WIB.';
         }
         $hint = self::githubToken() === ''
             ? ' Isi environment SIMAD_GITHUB_TOKEN (token baca repositori) agar batas naik ke 5.000/jam.'
             : '';
-        return 'Batas akses GitHub tercapai.' . $when . $hint;
+        return 'Batas akses GitHub tercapai.' . $wait . $when . $hint;
     }
 
     private static function assertTrustedAuthor(array $data): void

@@ -93,6 +93,7 @@ $rateMessage = new ReflectionMethod(ClientReleaseService::class, 'rateLimitMessa
 $rateMessage->setAccessible(true);
 $message = (string) $rateMessage->invoke(null, time() + 600);
 check('pesan rate limit memuat jam coba lagi', str_contains($message, 'WIB'), $message);
+check('pesan rate limit memuat menit tunggu', str_contains($message, '10 menit'), $message);
 check('pesan rate limit menyarankan token', str_contains($message, 'SIMAD_GITHUB_TOKEN'), $message);
 
 $atomAuthor = new ReflectionMethod(ClientReleaseService::class, 'assertTrustedAtomAuthor');

@@ -159,5 +159,22 @@ foreach ([
 }
 $assert('host/skema pembaruan dikunci', !in_array(false, $rejected, true));
 
+$httpError = $reflection->getMethod('httpErrorMessage');
+$httpError->setAccessible(true);
+$now = 1700000000;
+$rateMessage = (string) $httpError->invoke(null, 'api.github.com', 403, [
+    'x-ratelimit-remaining' => '0',
+    'x-ratelimit-reset' => (string) ($now + 600),
+], '{"message":"API rate limit exceeded"}', $now);
+$assert('rate limit menampilkan menit tunggu', str_contains($rateMessage, '10 menit'), $rateMessage);
+$assert('rate limit menyarankan token', str_contains($rateMessage, 'SIMAD_GITHUB_TOKEN'), $rateMessage);
+$retryMessage = (string) $httpError->invoke(null, 'api.github.com', 429, [
+    'retry-after' => '90',
+], '', $now);
+$assert('retry-after menampilkan menit tunggu', str_contains($retryMessage, '2 menit'), $retryMessage);
+$assert('token ditolak dijelaskan', str_contains((string) $httpError->invoke(null, 'api.github.com', 401, [], '', $now), 'Token GitHub ditolak'));
+$assert('repo tidak ditemukan dijelaskan', str_contains((string) $httpError->invoke(null, 'api.github.com', 404, [], '', $now), 'tidak ditemukan'));
+$assert('codeload tetap generik', str_contains((string) $httpError->invoke(null, 'codeload.github.com', 403, [], '', $now), 'HTTP 403'));
+
 echo "\n{$passed} passed, {$failed} failed\n";
 exit($failed === 0 ? 0 : 1);
