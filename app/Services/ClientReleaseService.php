@@ -605,10 +605,7 @@ final class ClientReleaseService
             $at = (new DateTimeImmutable('@' . $reset))->setTimezone(new DateTimeZone('Asia/Jakarta'));
             $when = ' Perkiraan pulih ' . $at->format('H:i') . ' WIB.';
         }
-        $hint = self::githubToken() === ''
-            ? ' Isi environment SIMAD_GITHUB_TOKEN (token baca repositori) agar batas naik ke 5.000/jam.'
-            : '';
-        return 'Batas akses GitHub tercapai.' . $wait . $when . $hint;
+        return 'Batas akses GitHub tercapai.' . $wait . $when;
     }
 
     private static function assertTrustedAuthor(array $data): void

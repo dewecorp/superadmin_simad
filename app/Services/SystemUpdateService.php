@@ -16,9 +16,9 @@ use ZipArchive;
  *
  * Rancangan keamanan:
  * - repositori, cabang, dan host pengunduh dikunci di config/system_update.php;
- * - hanya commit yang berada pada cabang resmi dan ditulis oleh identitas yang
- *   diizinkan yang dapat dipasang;
- * - pembaruan hanya maju (fast-forward), tidak boleh menurunkan versi;
+ * - commit terbaru dan identitas penulis dibaca dari feed Atom publik;
+ * - arsip ZIP diunduh dari codeload.github.com dan dipatok ke SHA tersebut;
+ * - commit yang lebih lama dari versi terpasang ditolak;
  * - arsip divalidasi ketat: tanpa symlink, tanpa path traversal, hanya folder
  *   dan ekstensi yang diizinkan, serta tidak menyentuh .env/keys/storage;
  * - setiap file yang ditimpa dicadangkan dan dikembalikan bila proses gagal;
@@ -150,9 +150,7 @@ final class SystemUpdateService
                 self::deleteIfExists(self::privatePath(self::CHECK_CACHE_FILE));
                 throw new NoUpdateException('Sistem sudah menggunakan versi terbaru (' . self::currentLabel() . ').');
             }
-            if ($current !== '') {
-                self::assertFastForward($current, $sha);
-            }
+            self::assertNotOlderThanInstalled((string) ($latest['date'] ?? ''));
 
             $tempZip = self::tempPath('zip');
             self::downloadArchive($sha, $tempZip);
@@ -177,6 +175,7 @@ final class SystemUpdateService
 
             $state = [
                 'commit' => $sha,
+                'commit_date' => (string) ($latest['date'] ?? ''),
                 'version' => self::currentVersion(),
                 'previous_commit' => $current,
                 'applied_at' => date('Y-m-d H:i:s'),
@@ -291,6 +290,17 @@ final class SystemUpdateService
 
     private static function latestCommit(): array
     {
+        // Feed Atom publik tidak memakai kuota API GitHub. Tidak ada token,
+        // tidak ada batas 60/jam; arsipnya tetap diambil sebagai ZIP dari
+        // codeload.github.com dan dipatok ke SHA ini.
+        return self::latestCommitFromAtom();
+    }
+
+    private static function latestCommitFromAtom(): array
+    {
+        if (!function_exists('simplexml_load_string')) {
+            throw new SystemUpdateException('Ekstensi XML belum aktif di server.');
+        }
         $config = self::config();
         $repo = (string) ($config['repository'] ?? '');
         if (!preg_match('~^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$~', $repo)) {
@@ -300,51 +310,66 @@ final class SystemUpdateService
         if (!preg_match('/^[A-Za-z0-9._\/-]{1,100}$/', $branch) || str_contains($branch, '..')) {
             throw new SystemUpdateException('Cabang pembaruan tidak valid.');
         }
-        $data = self::apiJson('/repos/' . $repo . '/commits/' . rawurlencode($branch));
-        $sha = strtolower((string) ($data['sha'] ?? ''));
-        if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+
+        $base = rtrim((string) ($config['web_base'] ?? 'https://github.com'), '/');
+        $url = $base . '/' . $repo . '/commits/' . rawurlencode($branch) . '.atom';
+        $body = self::httpGet($url, 2 * 1024 * 1024, ['Accept: application/atom+xml']);
+        $xml = @simplexml_load_string($body);
+        if ($xml === false || !isset($xml->entry[0])) {
             throw new SystemUpdateException('Data pembaruan tidak valid.');
         }
-
-        $allowedAuthors = array_map('strtolower', (array) ($config['allowed_authors'] ?? []));
-        $allowedEmails = array_map('strtolower', (array) ($config['allowed_author_emails'] ?? []));
-        if ($allowedAuthors !== [] || $allowedEmails !== []) {
-            $logins = [
-                strtolower((string) ($data['author']['login'] ?? '')),
-                strtolower((string) ($data['committer']['login'] ?? '')),
-            ];
-            $names = [
-                strtolower((string) ($data['commit']['author']['name'] ?? '')),
-                strtolower((string) ($data['commit']['committer']['name'] ?? '')),
-            ];
-            $emails = [
-                strtolower((string) ($data['commit']['author']['email'] ?? '')),
-                strtolower((string) ($data['commit']['committer']['email'] ?? '')),
-            ];
-            $trusted = array_intersect($logins, $allowedAuthors) !== []
-                || array_intersect($names, $allowedAuthors) !== []
-                || array_intersect($emails, $allowedEmails) !== [];
-            if (!$trusted) {
-                error_log('System update rejected untrusted author: ' . implode(', ', array_filter($logins + $names)));
-                throw new SystemUpdateException('Pembaruan ditolak karena identitas penulis tidak dikenali.');
+        $entry = $xml->entry[0];
+        $id = (string) ($entry->id ?? '');
+        if (!preg_match('/[0-9a-f]{40}/i', $id, $match)) {
+            $href = (string) ($entry->link['href'] ?? '');
+            if (!preg_match('/[0-9a-f]{40}/i', $href, $match)) {
+                throw new SystemUpdateException('Data pembaruan tidak valid.');
             }
         }
 
+        self::assertTrustedAtomAuthor($entry);
+
         return [
-            'sha' => $sha,
-            'date' => (string) ($data['commit']['committer']['date'] ?? $data['commit']['author']['date'] ?? ''),
-            'message' => (string) ($data['commit']['message'] ?? ''),
+            'sha' => strtolower($match[0]),
+            'date' => (string) ($entry->updated ?? ''),
+            'message' => trim(html_entity_decode((string) ($entry->title ?? ''), ENT_QUOTES | ENT_HTML5, 'UTF-8')),
         ];
     }
 
-    private static function assertFastForward(string $from, string $to): void
+    private static function assertTrustedAtomAuthor(\SimpleXMLElement $entry): void
     {
         $config = self::config();
-        $repo = (string) ($config['repository'] ?? '');
-        $data = self::apiJson('/repos/' . $repo . '/compare/' . rawurlencode($from) . '...' . rawurlencode($to));
-        $status = (string) ($data['status'] ?? '');
-        if (!in_array($status, ['ahead', 'identical'], true)) {
-            throw new SystemUpdateException('Riwayat versi tidak cocok. Hubungi pengembang sebelum memperbarui.');
+        $allowedAuthors = array_map('strtolower', (array) ($config['allowed_authors'] ?? []));
+        $allowedEmails = array_map('strtolower', (array) ($config['allowed_author_emails'] ?? []));
+        if ($allowedAuthors === [] && $allowedEmails === []) {
+            return;
+        }
+        $name = strtolower(trim((string) ($entry->author->name ?? '')));
+        $email = strtolower(trim((string) ($entry->author->email ?? '')));
+        if ($email !== '' && in_array($email, $allowedEmails, true)) {
+            return;
+        }
+        if ($name !== '' && in_array($name, $allowedAuthors, true)) {
+            return;
+        }
+        error_log('System update atom rejected untrusted author: ' . ($email !== '' ? $email : $name));
+        throw new SystemUpdateException('Pembaruan ditolak karena identitas penulis tidak dikenali.');
+    }
+
+    /**
+     * Tolak commit yang lebih lama dari yang terpasang. Pengganti pemeriksaan
+     * fast-forward API agar pembaruan hanya memakai feed Atom + ZIP GitHub.
+     */
+    private static function assertNotOlderThanInstalled(string $newDate): void
+    {
+        $installed = (string) (self::state()['commit_date'] ?? '');
+        if ($installed === '' || $newDate === '') {
+            return;
+        }
+        $old = strtotime($installed);
+        $new = strtotime($newDate);
+        if ($old !== false && $new !== false && $new < $old) {
+            throw new SystemUpdateException('Versi sumber lebih lama dari versi terpasang. Pembaruan dibatalkan.');
         }
     }
 
@@ -680,33 +705,6 @@ final class SystemUpdateService
         return $handle;
     }
 
-    private static function apiJson(string $path): array
-    {
-        $config = self::config();
-        $base = rtrim((string) ($config['api_base'] ?? 'https://api.github.com'), '/');
-        $headers = [
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-        ];
-        foreach (['SIMAD_GITHUB_TOKEN', 'GITHUB_TOKEN'] as $key) {
-            $token = getenv($key);
-            if (is_string($token) && trim($token) !== '') {
-                $headers[] = 'Authorization: Bearer ' . trim($token);
-                break;
-            }
-        }
-        $body = self::httpGet($base . $path, 2 * 1024 * 1024, $headers);
-        $data = json_decode($body, true);
-        if (!is_array($data)) {
-            throw new SystemUpdateException('Respons sumber pembaruan tidak valid.');
-        }
-        if (isset($data['message'])) {
-            error_log('System update API error: ' . (string) $data['message']);
-            throw new SystemUpdateException('Sumber pembaruan sedang tidak dapat diakses.');
-        }
-        return $data;
-    }
-
     private static function httpGet(string $url, int $maxBytes, array $headers = []): string
     {
         $config = self::config();
@@ -722,7 +720,6 @@ final class SystemUpdateService
 
         $body = '';
         $sizeExceeded = false;
-        $responseHeaders = [];
         $handle = curl_init($url);
         if ($handle === false) {
             throw new SystemUpdateException('Koneksi pembaruan tidak dapat dibuat.');
@@ -737,17 +734,6 @@ final class SystemUpdateService
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_USERAGENT => 'SIMAD-System-Update/1.0',
             CURLOPT_HTTPHEADER => array_merge(['Cache-Control: no-cache'], $headers),
-            CURLOPT_HEADERFUNCTION => static function ($ch, string $line) use (&$responseHeaders): int {
-                $length = strlen($line);
-                $colon = strpos($line, ':');
-                if ($colon !== false) {
-                    $name = strtolower(trim(substr($line, 0, $colon)));
-                    if ($name !== '') {
-                        $responseHeaders[$name] = trim(substr($line, $colon + 1));
-                    }
-                }
-                return $length;
-            },
             CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$sizeExceeded, $maxBytes): int {
                 if (strlen($body) + strlen($chunk) > $maxBytes) {
                     $sizeExceeded = true;
@@ -775,56 +761,11 @@ final class SystemUpdateService
         }
         if ($status !== 200) {
             error_log('System update HTTP status: ' . $status . ' for ' . $url);
-            throw new SystemUpdateException(self::httpErrorMessage($host, $status, $responseHeaders, $body));
+            throw new SystemUpdateException($status === 404
+                ? 'Repositori, cabang, atau arsip pembaruan tidak ditemukan.'
+                : 'Sumber pembaruan menolak permintaan (HTTP ' . $status . ').');
         }
         return $body;
-    }
-
-    /**
-     * Pesan kegagalan HTTP yang bisa ditindaklanjuti. Khusus GitHub API,
-     * tampilkan sisa waktu tunggu saat kuota permintaan habis.
-     */
-    private static function httpErrorMessage(string $host, int $status, array $headers, string $body, ?int $now = null): string
-    {
-        if ($host !== 'api.github.com') {
-            return 'Sumber pembaruan menolak permintaan (HTTP ' . $status . ').';
-        }
-
-        $remaining = isset($headers['x-ratelimit-remaining']) && is_numeric($headers['x-ratelimit-remaining'])
-            ? (int) $headers['x-ratelimit-remaining']
-            : null;
-        $reset = isset($headers['x-ratelimit-reset']) && is_numeric($headers['x-ratelimit-reset'])
-            ? (int) $headers['x-ratelimit-reset']
-            : 0;
-        $retryAfter = isset($headers['retry-after']) && is_numeric($headers['retry-after'])
-            ? max(0, (int) $headers['retry-after'])
-            : 0;
-        $rateLimited = $status === 429
-            || $retryAfter > 0
-            || ($remaining !== null && $remaining <= 0)
-            || ($status === 403 && stripos($body, 'rate limit') !== false);
-
-        if ($rateLimited) {
-            $now = $now ?? time();
-            $seconds = max(0, $reset > 0 ? $reset - $now : 0, $retryAfter);
-            if ($seconds <= 0) {
-                return 'Kuota permintaan GitHub habis. Coba lagi beberapa saat lagi.';
-            }
-            $minutes = max(1, (int) ceil($seconds / 60));
-            $clock = $reset > 0 ? date('H:i', $reset) . ' WIB' : '';
-            return 'Kuota permintaan GitHub habis. Coba lagi dalam ' . $minutes . ' menit'
-                . ($clock !== '' ? ' (sekitar ' . $clock . ')' : '')
-                . '. Pasang SIMAD_GITHUB_TOKEN agar kuota menjadi 5.000/jam.';
-        }
-
-        if ($status === 401) {
-            return 'Token GitHub ditolak. Periksa SIMAD_GITHUB_TOKEN pada server.';
-        }
-        if ($status === 404) {
-            return 'Repositori atau cabang pembaruan tidak ditemukan.';
-        }
-
-        return 'Sumber pembaruan menolak permintaan (HTTP ' . $status . ').';
     }
 
     private static function localVersionData(): array
