@@ -10,7 +10,7 @@
         <option value="">Semua aksi</option>
         <?php foreach ($actions as $row): ?><option value="<?= e($row['prefix']) ?>" <?= selected($action, $row['prefix']) ?>><?= e($row['prefix']) ?></option><?php endforeach; ?>
     </select>
-    <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Reset</button>
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

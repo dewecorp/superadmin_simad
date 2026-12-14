@@ -7,7 +7,7 @@ $entities = ['' => 'Semua aktivitas', 'customer' => 'Pelanggan', 'license' => 'L
     <select name="entity" class="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs">
         <?php foreach ($entities as $value => $label): ?><option value="<?= e($value) ?>" <?= selected($entity, $value) ?>><?= e($label) ?></option><?php endforeach; ?>
     </select>
-    <button class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white">Reset</button>
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

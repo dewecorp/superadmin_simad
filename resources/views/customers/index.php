@@ -29,7 +29,7 @@
             <option value="inactive" <?= selected($status, 'inactive') ?>>Tidak Aktif</option>
         </select>
         <input type="hidden" name="scope" value="<?= e($scope) ?>">
-        <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Terapkan filter</button>
+        <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Reset</button>
     </div>
 </form>
 

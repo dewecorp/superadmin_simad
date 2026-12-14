@@ -31,7 +31,7 @@ $updateStatusLabels = [
     <div class="relative md:col-span-6"><i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i><input type="search" name="q" value="<?= e($q) ?>" placeholder="ID instalasi, nama, domain, pelanggan..." class="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-xs"></div>
     <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua status</option><?php foreach (['active','inactive','suspended'] as $key): ?><option value="<?= $key ?>" <?= selected($status, $key) ?>><?= status_label($key) ?></option><?php endforeach; ?></select>
     <select name="consent" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua persetujuan</option><option value="yes" <?= selected($consent, 'yes') ?>>Disetujui</option><option value="no" <?= selected($consent, 'no') ?>>Belum</option></select>
-    <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Reset</button>
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

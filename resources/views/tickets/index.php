@@ -17,7 +17,7 @@
         <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua status</option><?php foreach (['new','in_progress','waiting_customer','done','closed'] as $key): ?><option value="<?= $key ?>" <?= selected($status, $key) ?>><?= status_label($key) ?></option><?php endforeach; ?></select>
         <select name="priority" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua prioritas</option><?php foreach (['low','normal','high','urgent'] as $key): ?><option value="<?= $key ?>" <?= selected($priority, $key) ?>><?= ucfirst($key) ?></option><?php endforeach; ?></select>
         <select name="assigned" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua PIC</option><?php foreach ($admins as $admin): ?><option value="<?= (int) $admin['id'] ?>" <?= selected($assignedFilter, $admin['id']) ?>><?= e($admin['name']) ?></option><?php endforeach; ?></select>
-        <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Terapkan</button>
+        <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Reset</button>
     </div>
 </form>
 

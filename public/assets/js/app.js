@@ -14,6 +14,7 @@
         initModals();
         initConfirmations();
         initTableSearch();
+        initAutoFilters();
         initCopyButtons();
         initFlash();
         initAutoModal();
@@ -211,6 +212,54 @@
                     row.classList.toggle('hidden', query !== '' && !row.textContent.toLowerCase().includes(query));
                 });
             });
+        });
+    }
+
+    function initAutoFilters() {
+        const filterForms = $$('form[method="get"]').filter((form) =>
+            form.querySelector('select, input[type="date"], input[type="checkbox"], input[type="radio"]')
+        );
+        filterForms.forEach((form) => {
+            let timer = null;
+            const submit = () => {
+                if (typeof timer === 'number') {
+                    window.clearTimeout(timer);
+                    timer = null;
+                }
+                if (form.dataset.filterSubmitting === '1') return;
+                form.dataset.filterSubmitting = '1';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    form.submit();
+                }
+            };
+            form.addEventListener('change', (event) => {
+                if (event.target.matches('select, input[type="date"], input[type="checkbox"], input[type="radio"]')) {
+                    submit();
+                }
+            });
+            form.addEventListener('input', (event) => {
+                if (!event.target.matches('input[type="search"], input[type="text"], input[type="number"]')) return;
+                if (typeof timer === 'number') {
+                    window.clearTimeout(timer);
+                }
+                timer = window.setTimeout(submit, 500);
+            });
+            form.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter') return;
+                if (!event.target.matches('input[type="search"], input[type="text"], input[type="number"]')) return;
+                event.preventDefault();
+                submit();
+            });
+        });
+        document.addEventListener('click', (event) => {
+            const reset = event.target.closest('[data-filter-reset]');
+            if (!reset) return;
+            event.preventDefault();
+            const url = new URL(window.location.href);
+            url.search = '';
+            window.location.assign(url.toString());
         });
     }
 

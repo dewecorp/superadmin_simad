@@ -57,7 +57,7 @@ $revenueYearTotal = array_sum(array_column($monthlyRevenue, 'value'));
             <input type="date" name="from" value="<?= e($periodStart) ?>" class="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-300/60">
             <span class="text-xs text-slate-400">s/d</span>
             <input type="date" name="to" value="<?= e($periodEnd) ?>" class="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs text-white outline-none focus:border-emerald-300/60">
-            <button class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-navy-950 transition hover:bg-emerald-400">Terapkan</button>
+            <button type="button" data-filter-reset class="rounded-lg bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-navy-950 transition hover:bg-emerald-400">Reset</button>
         </form>
     </div>
 </section>

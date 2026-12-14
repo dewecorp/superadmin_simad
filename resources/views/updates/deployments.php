@@ -14,7 +14,7 @@
 
 <form action="<?= e(url('/updates/deployments')) ?>" method="get" class="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card">
     <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"><option value="">Semua status</option><?php foreach (['pending','downloading','installed','failed','rolled_back'] as $key): ?><option value="<?= $key ?>" <?= selected($status, $key) ?>><?= status_label($key) ?></option><?php endforeach; ?></select>
-    <button class="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Reset</button>
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

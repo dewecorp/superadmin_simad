@@ -58,13 +58,6 @@ final class ClientReleaseService
             return $cache;
         }
 
-        // Jangan tembak GitHub berulang saat rate limit masih berjalan.
-        $meta = self::readMeta();
-        $blockedUntil = (int) ($meta['rate_limited_until'] ?? 0);
-        if ($blockedUntil > time() && is_array($cache['latest'] ?? null) && $cache['latest'] !== []) {
-            return self::staleResult($cache, self::rateLimitMessage($blockedUntil));
-        }
-
         try {
             $latest = self::latestCommit();
             $imported = self::findImported($latest['sha']);
@@ -350,8 +343,8 @@ final class ClientReleaseService
     }
 
     /**
-     * Ambil commit terbaru. Prioritas: API GitHub (token + ETag), lalu feed
-     * Atom publik saat API kena rate limit.
+     * Ambil commit terbaru dari feed Atom publik (tanpa kuota API). API
+     * GitHub hanya dipakai sebagai fallback bila feed tidak terbaca.
      *
      * @return array{sha:string,short:string,version:string,date:string,message:string,subject:string,source:string}
      */
@@ -365,6 +358,12 @@ final class ClientReleaseService
         $branch = (string) ($config['branch'] ?? 'main');
         if (!preg_match('/^[A-Za-z0-9._\/-]{1,100}$/', $branch) || str_contains($branch, '..')) {
             throw new ClientReleaseException('Cabang rilis tidak valid.');
+        }
+
+        try {
+            return self::latestCommitFromAtom($repo, $branch, 'Sumber rilis resmi sedang tidak dapat diakses.');
+        } catch (ClientReleaseException $e) {
+            error_log('Client release atom primary unavailable: ' . $e->getMessage());
         }
 
         $meta = self::readMeta();
@@ -431,7 +430,10 @@ final class ClientReleaseService
             }
             self::updateMeta(['rate_limited_until' => $reset]);
             error_log('Client release GitHub rate limit reached; reset ' . $reset);
-            return self::latestCommitFromAtom($repo, $branch, self::rateLimitMessage($reset));
+            if (is_array($meta['latest'] ?? null) && $meta['latest'] !== []) {
+                return self::normalizeLatest($meta['latest']);
+            }
+            throw new ClientReleaseException(self::rateLimitMessage($reset));
         }
 
         error_log('Client release HTTP status: ' . $response['status'] . ' for ' . $url);
@@ -503,8 +505,8 @@ final class ClientReleaseService
         if ($subject === '') {
             $subject = 'Pembaruan SIMAD ' . $when->format('YmdHis');
         }
-        error_log('Client release using Atom fallback for ' . $repo . '@' . $sha);
-        self::updateMeta(['latest' => [
+        error_log('Client release using Atom feed for ' . $repo . '@' . $sha);
+        self::updateMeta(['rate_limited_until' => null, 'latest' => [
             'sha' => $sha,
             'short' => substr($sha, 0, 7),
             'version' => $when->format('YmdHis'),

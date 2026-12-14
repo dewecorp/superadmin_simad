@@ -10,7 +10,7 @@
     <div><label class="mb-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400" for="rep-preset">Periode</label><select id="rep-preset" name="preset" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"><option value="this_month" <?= selected($preset, 'this_month') ?>>Bulan ini</option><option value="last_month" <?= selected($preset, 'last_month') ?>>Bulan lalu</option><option value="30d" <?= selected($preset, '30d') ?>>30 hari</option><option value="year" <?= selected($preset, 'year') ?>>Tahun ini</option><option value="all" <?= selected($preset, 'all') ?>>Semua</option><option value="custom" <?= selected($preset, 'custom') ?>>Kustom</option></select></div>
     <div><label class="mb-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400" for="rep-from">Dari</label><input id="rep-from" type="date" name="from" value="<?= e($start) ?>" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"></div>
     <div><label class="mb-1 block text-[10px] font-medium uppercase tracking-wide text-slate-400" for="rep-to">Sampai</label><input id="rep-to" type="date" name="to" value="<?= e($end) ?>" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"></div>
-    <button class="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200">Reset</button>
     <span class="ml-auto text-[11px] text-slate-400"><?= e($label) ?> · <?= e(date_id($start)) ?>–<?= e(date_id($end)) ?></span>
 </form>
 

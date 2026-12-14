@@ -28,8 +28,7 @@ $canSync = Auth::can('catalog.sync');
         <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua status</option><?php foreach (App\Services\FeatureRegistryService::STATUSES as $key): ?><option value="<?= $key ?>" <?= selected($status, $key) ?>><?= status_label($key) ?></option><?php endforeach; ?></select>
         <select name="category" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua kategori</option><?php foreach ($categories as $key): ?><option value="<?= e($key) ?>" <?= selected($category, $key) ?>><?= e($key) ?></option><?php endforeach; ?></select>
         <select name="module" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua modul</option><?php foreach ($modules as $key): ?><option value="<?= e($key) ?>" <?= selected($module, $key) ?>><?= e($key) ?></option><?php endforeach; ?></select>
-        <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-1">Filter</button>
-        <a href="<?= e(url('/feature-registry')) ?>" class="rounded-xl border border-slate-200 px-3 py-2.5 text-center text-xs font-medium text-slate-500 hover:bg-slate-50 md:col-span-1">Reset</a>
+        <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-200 md:col-span-2">Reset</button>
     </div>
 </form>
 

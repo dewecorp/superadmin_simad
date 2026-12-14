@@ -9,7 +9,7 @@
     <div class="relative sm:col-span-2"><i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i><input type="search" name="q" value="<?= e($q) ?>" placeholder="Nama atau kode paket..." class="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-xs"></div>
     <select name="distribution" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"><option value="">Semua distribusi</option><option value="cloud" <?= selected($distribution, 'cloud') ?>>Cloud</option><option value="self_hosted" <?= selected($distribution, 'self_hosted') ?>>Self-Hosted</option></select>
     <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs"><option value="">Semua status</option><option value="draft" <?= selected($status, 'draft') ?>>Draf</option><option value="active" <?= selected($status, 'active') ?>>Aktif</option><option value="inactive" <?= selected($status, 'inactive') ?>>Tidak Aktif</option></select>
-    <button class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700">Terapkan</button>
+    <button type="button" data-filter-reset class="rounded-xl bg-slate-100 px-3 py-2.5 text-xs font-semibold text-slate-700">Reset</button>
 </form>
 
 <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
