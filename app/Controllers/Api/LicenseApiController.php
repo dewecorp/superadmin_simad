@@ -216,9 +216,10 @@ final class LicenseApiController extends Controller
             $ids = array_map(static fn ($row) => (int) $row['id'], $packages);
             $rows = Database::fetchAll(
                 'SELECT pf.package_id, pf.feature, f.code, f.name
-                 FROM package_features pf LEFT JOIN features f ON f.id = pf.feature_id
+                 FROM package_features pf JOIN packages pk ON pk.id = pf.package_id
+                 LEFT JOIN features f ON f.id = pf.feature_id
                  WHERE pf.package_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')
-                   AND (f.id IS NULL OR (f.deleted_at IS NULL AND f.status = \'active\'))
+                   AND (f.id IS NULL OR (f.deleted_at IS NULL AND f.status = \'active\' AND (pk.is_internal = 1 OR f.internal_only = 0)))
                  ORDER BY pf.sort_order, pf.id',
                 $ids
             );

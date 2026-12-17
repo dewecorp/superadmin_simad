@@ -448,6 +448,11 @@ final class LicenseService
             $codes[] = $code;
         }
         $codes = array_values(array_unique($codes));
+        if (!$package || empty($package['is_internal'])) {
+            $internalCodes = Database::fetchAll('SELECT code FROM features WHERE deleted_at IS NULL AND internal_only = 1');
+            $internalSet = array_flip(array_map(static fn ($row) => (string) $row['code'], $internalCodes));
+            $codes = array_values(array_filter($codes, static fn ($code) => !isset($internalSet[(string) $code])));
+        }
         sort($codes);
         return $codes;
     }

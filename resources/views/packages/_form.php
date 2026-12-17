@@ -73,15 +73,15 @@ $extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) 
                             <div class="grid gap-1.5 sm:grid-cols-2">
                                 <?php foreach ($groupFeatures as $feature): ?>
                                     <label class="flex items-start gap-2 rounded-lg px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">
-                                        <input type="checkbox" name="feature_codes[]" value="<?= e($feature['code']) ?>" <?= in_array($feature['code'], $featureCodes ?? [], true) ? 'checked' : '' ?> class="mt-0.5 rounded border-slate-300">
-                                        <span><span class="font-medium text-slate-800"><?= e($feature['name']) ?></span><br><span class="font-mono text-[9px] text-slate-400"><?= e($feature['code']) ?></span></span>
+                                        <input type="checkbox" name="feature_codes[]" value="<?= e($feature['code']) ?>" <?= in_array($feature['code'], $featureCodes ?? [], true) ? 'checked' : '' ?> <?= !empty($feature['internal_only']) ? 'data-internal-only' : '' ?> class="mt-0.5 rounded border-slate-300">
+                                        <span><span class="font-medium text-slate-800"><?= e($feature['name']) ?></span><?php if (!empty($feature['internal_only'])): ?> <span class="inline-flex rounded-full bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700">Khusus internal</span><?php endif; ?><br><span class="font-mono text-[9px] text-slate-400"><?= e($feature['code']) ?></span></span>
                                     </label>
                                 <?php endforeach; ?>
                             </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <p class="mt-1 text-[10px] text-slate-400">Hanya fitur berstatus aktif yang dapat dipilih. Paket Internal juga mengikuti centang fitur dan bisa dikurangi.</p>
+                <p class="mt-1 text-[10px] text-slate-400">Hanya fitur berstatus aktif yang dapat dipilih. Paket Internal juga mengikuti centang fitur dan bisa dikurangi. Fitur bertanda Khusus internal hanya dapat dipilih untuk Paket Internal.</p>
             <?php endif; ?>
         </div>
         <div class="sm:col-span-2"><label class="mb-1.5 block text-xs font-medium text-slate-700" for="pk-features">Fasilitas teks tambahan <span class="font-normal text-slate-400">(opsional, satu per baris)</span></label><textarea id="pk-features" name="features" rows="3" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-mono text-xs"><?= e(implode("\n", $extraFeatures)) ?></textarea></div>

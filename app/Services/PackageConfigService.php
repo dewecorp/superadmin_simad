@@ -24,14 +24,14 @@ final class PackageConfigService
              ORDER BY p.sort_order, p.code"
         );
         $assignments = Database::fetchAll(
-            "SELECT pf.package_id, f.code
+            "SELECT pf.package_id, f.code, f.internal_only
              FROM package_features pf JOIN features f ON f.id = pf.feature_id
              WHERE f.deleted_at IS NULL AND f.status = 'active'
              ORDER BY pf.sort_order, f.code"
         );
         $byPackage = [];
         foreach ($assignments as $row) {
-            $byPackage[(int) $row['package_id']][] = $row['code'];
+            $byPackage[(int) $row['package_id']][(int) $row['internal_only'] ? 1 : 0][] = $row['code'];
         }
 
         $snapshotPackages = [];
@@ -39,7 +39,11 @@ final class PackageConfigService
             // Internal packages follow the same explicit assignment list as any
             // other package. Owner decisions to reduce internal features must be
             // honored instead of silently granting every active feature.
-            $codes = $byPackage[(int) $package['id']] ?? [];
+            $isInternal = (int) $package['is_internal'] === 1;
+            $codes = $byPackage[(int) $package['id']][0] ?? [];
+            if ($isInternal) {
+                $codes = array_merge($codes, $byPackage[(int) $package['id']][1] ?? []);
+            }
             $codes = array_values(array_unique($codes));
             sort($codes);
             $snapshotPackages[] = [
@@ -146,6 +150,19 @@ final class PackageConfigService
             $granted = LicenseService::grantedFeatureCodes((int) $license['id']);
         }
         $features = array_values(array_unique(array_merge($package['features'] ?? [], $granted)));
+        if (!$package || empty($package['is_internal'])) {
+            // Fitur khusus proyek utama tidak pernah diberikan ke paket pelanggan.
+            $internalCodes = Database::fetchAll('SELECT code FROM features WHERE deleted_at IS NULL AND internal_only = 1');
+            $internalSet = array_flip(array_map(static fn ($row) => (string) $row['code'], $internalCodes));
+            $features = array_values(array_filter(
+                $features,
+                static fn ($code) => !isset($internalSet[(string) $code])
+            ));
+            $granted = array_values(array_filter(
+                $granted,
+                static fn ($code) => !isset($internalSet[(string) $code])
+            ));
+        }
         sort($features);
         return [
             'config_version' => (int) $version['version'],

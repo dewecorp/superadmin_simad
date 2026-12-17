@@ -61,7 +61,7 @@ $canSync = Auth::can('catalog.sync');
                     <td class="px-4 py-3"><p class="font-medium text-slate-800"><?= e($feature['name']) ?></p><p class="mt-0.5 max-w-[340px] text-[10px] leading-relaxed text-slate-400"><?= e($feature['description'] ?: 'Tanpa deskripsi') ?></p></td>
                     <td class="px-4 py-3 text-slate-500"><p><?= e($feature['category'] ?: '—') ?></p><p class="text-[10px] text-slate-400"><?= e($feature['module'] ?: '—') ?></p></td>
                     <td class="px-4 py-3 font-mono text-[11px] text-slate-500"><?= e($feature['version'] ?: '—') ?></td>
-                    <td class="px-4 py-3"><?= badge($feature['status']) ?></td>
+                    <td class="px-4 py-3"><?= badge($feature['status']) ?><?php if (!empty($feature['internal_only'])): ?> <span class="ml-1 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[9px] font-semibold text-indigo-700" title="Hanya untuk proyek utama/paket internal">Khusus internal</span><?php endif; ?></td>
                     <td class="px-4 py-3 text-right">
                         <?php if ($canManage): ?>
                         <div class="inline-flex gap-1">

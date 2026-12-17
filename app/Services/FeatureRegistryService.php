@@ -47,6 +47,7 @@ final class FeatureRegistryService
                 $category = mb_substr(trim((string) ($entry['category'] ?? '')), 0, 80);
                 $module = mb_substr(trim((string) ($entry['module'] ?? '')), 0, 120);
                 $version = mb_substr(trim((string) ($entry['version'] ?? '')), 0, 30);
+                $internalOnly = !empty($entry['internal_only']) ? 1 : 0;
                 $existing = Database::fetch('SELECT id FROM features WHERE code = ?', [$code]);
                 if ($existing) {
                     Database::update('features', [
@@ -55,6 +56,7 @@ final class FeatureRegistryService
                         'category' => $category !== '' ? $category : null,
                         'module' => $module !== '' ? $module : null,
                         'version' => $version !== '' ? $version : null,
+                        'internal_only' => $internalOnly,
                         'last_seen_at' => $now,
                         'updated_at' => $now,
                     ], 'id = ?', [(int) $existing['id']]);
@@ -68,6 +70,7 @@ final class FeatureRegistryService
                         'module' => $module !== '' ? $module : null,
                         'version' => $version !== '' ? $version : null,
                         'status' => 'unassigned',
+                        'internal_only' => $internalOnly,
                         'source' => 'simad',
                         'first_seen_at' => $now,
                         'last_seen_at' => $now,

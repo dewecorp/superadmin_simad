@@ -21,6 +21,7 @@
         initFileNames();
         initAvatarUploads();
         initFeatureSelectAll();
+        initInternalFeatureGuard();
         initCheckAll();
         initJakartaClock();
         initTabs();
@@ -464,7 +465,7 @@
         $$('[data-feature-select-all]').forEach((master) => {
             const form = master.closest('form');
             if (!form) return;
-            const boxes = () => $$('input[name="feature_codes[]"]', form);
+            const boxes = () => $$('input[name="feature_codes[]"]', form).filter((item) => !item.disabled);
             const counter = $('[data-feature-selected-count]', form);
             const sync = () => {
                 const items = boxes();
@@ -478,6 +479,24 @@
                 sync();
             });
             boxes().forEach((item) => item.addEventListener('change', sync));
+            sync();
+        });
+    }
+
+    function initInternalFeatureGuard() {
+        $$('input[name="is_internal"]').forEach((toggle) => {
+            const form = toggle.closest('form');
+            if (!form) return;
+            const sync = () => {
+                $$('input[data-internal-only]', form).forEach((box) => {
+                    box.disabled = !toggle.checked;
+                    if (!toggle.checked) box.checked = false;
+                });
+                form.querySelectorAll('[data-feature-select-all]').forEach((master) => {
+                    master.dispatchEvent(new Event('change'));
+                });
+            };
+            toggle.addEventListener('change', sync);
             sync();
         });
     }

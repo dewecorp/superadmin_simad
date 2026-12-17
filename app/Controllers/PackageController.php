@@ -126,7 +126,7 @@ final class PackageController extends Controller
                 'created_at' => date('Y-m-d H:i:s'),
                 'updated_at' => date('Y-m-d H:i:s'),
             ]);
-            $this->saveFeatures($id, $featureCodes, (string) ($data['features'] ?? ''));
+            $this->saveFeatures($id, $featureCodes, (string) ($data['features'] ?? ''), (bool) $isInternal);
             return $id;
         });
         $version = PackageConfigService::publish('Paket dibuat: ' . $data['name'], (int) $this->admin()['id']);
@@ -192,7 +192,7 @@ final class PackageController extends Controller
                 'updated_at' => date('Y-m-d H:i:s'),
             ], 'id = ?', [(int) $id]);
             Database::delete('package_features', 'package_id = ?', [(int) $id]);
-            $this->saveFeatures((int) $id, $featureCodes, (string) ($data['features'] ?? ''));
+            $this->saveFeatures((int) $id, $featureCodes, (string) ($data['features'] ?? ''), (bool) $isInternal);
         });
         $version = PackageConfigService::publish('Paket diperbarui: ' . $data['name'], (int) $this->admin()['id']);
         $this->audit('package.updated', 'package', $id, 'Paket diperbarui: ' . $data['name'], ['config_version' => (int) $version['version']]);
@@ -236,13 +236,14 @@ final class PackageController extends Controller
         }
     }
 
-    private function saveFeatures(int $packageId, array $featureCodes, string $features): void
+    private function saveFeatures(int $packageId, array $featureCodes, string $features, bool $isInternal = false): void
     {
         $sort = 0;
         if ($featureCodes) {
             $placeholders = implode(',', array_fill(0, count($featureCodes), '?'));
+            $internalFilter = $isInternal ? '' : ' AND internal_only = 0';
             $rows = Database::fetchAll(
-                "SELECT id, code, name FROM features WHERE deleted_at IS NULL AND status = 'active' AND code IN ({$placeholders}) ORDER BY code",
+                "SELECT id, code, name FROM features WHERE deleted_at IS NULL AND status = 'active' AND code IN ({$placeholders}){$internalFilter} ORDER BY code",
                 $featureCodes
             );
             foreach ($rows as $feature) {
