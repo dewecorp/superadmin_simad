@@ -26,8 +26,8 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
     <?php endif; ?>
 </div>
 
-<div class="grid gap-5 lg:grid-cols-3">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card lg:col-span-2">
+<div class="grid gap-5 lg:grid-cols-2">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 class="text-sm font-semibold text-slate-900">Catatan Rilis</h2>
         <div class="mt-4 space-y-4 text-xs leading-relaxed text-slate-600">
             <?php if ($release['description']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Deskripsi</p><p class="whitespace-pre-line"><?= e($release['description']) ?></p></div><?php endif; ?>

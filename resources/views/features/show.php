@@ -16,8 +16,8 @@ $canManage = Auth::can('features.manage');
     <?php if ($canManage): ?><button type="button" data-modal-open="modal-update-feature" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800">Kelola permintaan</button><?php endif; ?>
 </div>
 
-<div class="grid gap-5 lg:grid-cols-3">
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card lg:col-span-2">
+<div class="grid gap-5 lg:grid-cols-2">
+    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 class="text-sm font-semibold text-slate-900">Permintaan</h2>
         <div class="mt-4 whitespace-pre-line text-xs leading-relaxed text-slate-600"><?= e($request['description']) ?></div>
         <?php if ($request['reason']): ?>

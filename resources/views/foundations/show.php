@@ -26,7 +26,7 @@
     <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Piutang</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= money($receivables) ?></p></div>
 </div>
 
-<div class="mt-5 grid gap-5 lg:grid-cols-3">
+<div class="mt-5 grid gap-5 lg:grid-cols-2">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 class="text-sm font-semibold text-slate-900">Profil Yayasan</h2>
         <dl class="mt-4 space-y-3 text-xs">
@@ -38,7 +38,7 @@
         </dl>
     </section>
 
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card lg:col-span-2">
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
         <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
             <div><h2 class="text-sm font-semibold text-slate-900">Madrasah Dinaungi</h2><p class="text-[11px] text-slate-400">Satu madrasah hanya dapat terhubung ke satu yayasan.</p></div>
             <?php if ($canManage): ?><button type="button" data-modal-open="modal-attach-institution" class="text-[11px] font-medium text-navy-700 hover:underline">Tambah</button><?php endif; ?>
