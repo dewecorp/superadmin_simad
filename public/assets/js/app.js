@@ -747,10 +747,13 @@
     // Toggles every matching box and mirrors partial selections as indeterminate.
     function initCheckAll() {
         $$('[data-check-all]').forEach((master) => {
-            const form = master.closest('form');
             const selector = master.dataset.checkAll;
-            if (!form || !selector) return;
-            const boxes = () => $$(selector, form);
+            if (!selector) return;
+            // Checkbox boleh berada di luar form (mis. kolom tabel) dan terhubung
+            // ke form lewat atribut form="...". Fallback ke dokumen bila tidak
+            // ada form induk.
+            const root = master.closest('form') || document;
+            const boxes = () => $$(selector, root);
             const sync = () => {
                 const items = boxes();
                 const checked = items.filter((item) => item.checked).length;
@@ -762,6 +765,17 @@
                 sync();
             });
             boxes().forEach((item) => item.addEventListener('change', sync));
+            const form = $('#bulk-delete-form');
+            if (form) {
+                form.addEventListener('submit', (event) => {
+                    if (boxes().filter((item) => item.checked).length > 0) return;
+                    event.preventDefault();
+                    event.stopImmediatePropagation();
+                    if (window.Swal) {
+                        Swal.fire({ icon: 'info', title: 'Belum Ada Rilis Dipilih', text: 'Centang minimal satu rilis untuk dihapus.', confirmButtonColor: '#0b2b4e', confirmButtonText: 'Mengerti' });
+                    }
+                }, true);
+            }
             sync();
         });
     }

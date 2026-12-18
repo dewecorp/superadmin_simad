@@ -113,16 +113,28 @@ if ($canManage) {
 </form>
 
 <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-    <div class="border-b border-slate-100 px-4 py-3"><p class="text-xs font-medium text-slate-600"><?= number_format($meta['total'], 0, ',', '.') ?> rilis</p></div>
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
+        <p class="text-xs font-medium text-slate-600"><?= number_format($meta['total'], 0, ',', '.') ?> rilis</p>
+        <?php if ($canManage && !empty($releases)): ?>
+        <form id="bulk-delete-form" action="<?= e(url('/updates/bulk-delete')) ?>" method="post" class="flex flex-wrap items-center gap-2" data-confirm="Hapus permanen semua rilis yang dipilih beserta arsip paketnya? Tindakan ini tidak dapat dibatalkan." data-confirm-title="Hapus Rilis Terpilih" data-confirm-button="Ya, hapus permanen">
+            <?= csrf_field() ?>
+            <span class="text-[11px] text-slate-400">Centang rilis untuk dihapus sekaligus.</span>
+            <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-[11px] font-semibold text-white hover:bg-rose-700">
+                <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>Hapus terpilih
+            </button>
+        </form>
+        <?php endif; ?>
+    </div>
     <?php if (empty($releases)): ?>
         <?= component('empty-state', ['icon' => 'rocket', 'title' => 'Belum ada rilis', 'message' => 'Klik Periksa sumber. Rilis SIMAD akan dikenali otomatis, diverifikasi, lalu dibuka untuk pembaruan daring.']) ?>
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[1000px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Distribusi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><?php if ($canManage): ?><th class="w-10 px-4 py-3"><input type="checkbox" data-check-all="input[name='ids[]']" class="rounded border-slate-300" aria-label="Pilih semua rilis"></th><?php endif; ?><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Nama</th><th class="px-4 py-3">Channel</th><th class="px-4 py-3">Tanggal</th><th class="px-4 py-3">Paket</th><th class="px-4 py-3">Distribusi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
                 <?php foreach ($releases as $index => $release): ?>
                 <tr class="hover:bg-slate-50/60">
+                    <?php if ($canManage): ?><td class="px-4 py-3"><input type="checkbox" name="ids[]" value="<?= (int) $release['id'] ?>" form="bulk-delete-form" class="rounded border-slate-300" aria-label="Pilih rilis v<?= e($release['version']) ?>"></td><?php endif; ?>
                     <td class="px-4 py-3 text-slate-400"><?= row_number($meta, $index) ?></td>
                     <td class="px-4 py-3">
                         <a href="<?= e(url('/updates/' . $release['id'])) ?>" class="font-mono text-xs font-medium text-slate-800 hover:text-navy-700">v<?= e($release['version']) ?></a>
@@ -135,7 +147,14 @@ if ($canManage) {
                     <td class="px-4 py-3 text-slate-500"><?= (int) $release['file_count'] ?> file</td>
                     <td class="px-4 py-3 text-slate-500"><?= (int) $release['installed_count'] ?>/<?= (int) $release['deployment_count'] ?> terpasang</td>
                     <td class="px-4 py-3"><?= badge($release['status']) ?></td>
-                    <td class="px-4 py-3 text-right"><a href="<?= e(url('/updates/' . $release['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Detail"><i data-lucide="eye" class="h-4 w-4"></i></a></td>
+                    <td class="px-4 py-3">
+                        <div class="flex items-center justify-end gap-1">
+                            <a href="<?= e(url('/updates/' . $release['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Detail"><i data-lucide="eye" class="h-4 w-4"></i></a>
+                            <?php if ($canManage): ?>
+                            <form action="<?= e(url('/updates/' . $release['id'] . '/delete')) ?>" method="post" data-confirm="Hapus permanen rilis v<?= e($release['version']) ?> beserta arsip paketnya? Tindakan ini tidak dapat dibatalkan." data-confirm-title="Hapus Rilis" data-confirm-button="Ya, hapus permanen"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Hapus"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form>
+                            <?php endif; ?>
+                        </div>
+                    </td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>

@@ -297,6 +297,51 @@ final class UpdateController extends Controller
         ]);
     }
 
+    public function destroy(string $id): void
+    {
+        $this->authorize('releases.manage');
+        $release = Database::fetch('SELECT * FROM software_releases WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$release) {
+            $this->abort(404, 'Rilis tidak ditemukan.');
+        }
+        $result = UpdateService::deleteReleases([(int) $id]);
+        if ($result['deleted'] < 1) {
+            flash('error', 'Gagal Menghapus', 'Rilis tidak ditemukan.');
+            redirect('/updates');
+        }
+        $this->audit('release.deleted', 'release', $id, 'Rilis ' . $release['version'] . ' dihapus permanen', [
+            'version' => (string) $release['version'],
+            'files_deleted' => (int) $result['files'],
+        ]);
+        flash('success', 'Rilis Dihapus', 'Rilis v' . $release['version'] . ' beserta arsip paketnya dihapus permanen.', ['sticky' => true]);
+        redirect('/updates');
+    }
+
+    public function bulkDestroy(): void
+    {
+        $this->authorize('releases.manage');
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', (array) $this->request->input('ids', [])),
+            static fn (int $value): bool => $value > 0
+        )));
+        if ($ids === []) {
+            flash('error', 'Belum Ada Rilis Dipilih', 'Pilih minimal satu rilis untuk dihapus.');
+            redirect('/updates');
+        }
+        $result = UpdateService::deleteReleases($ids);
+        if ($result['deleted'] < 1) {
+            flash('warning', 'Tidak Ada Perubahan', 'Rilis yang dipilih sudah tidak ada.');
+            redirect('/updates');
+        }
+        $this->audit('release.bulk_deleted', 'release', null, $result['deleted'] . ' rilis dihapus permanen', [
+            'ids' => $ids,
+            'versions' => $result['versions'],
+            'files_deleted' => (int) $result['files'],
+        ]);
+        flash('success', 'Rilis Dihapus', $result['deleted'] . ' rilis beserta arsip paketnya dihapus permanen.', ['sticky' => true]);
+        redirect('/updates');
+    }
+
     public function update(string $id): void
     {
         $this->authorize('releases.manage');

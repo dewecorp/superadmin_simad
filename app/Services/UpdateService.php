@@ -404,6 +404,111 @@ final class UpdateService
         });
     }
 
+    /**
+     * Hapus permanen rilis beserta file arsip dan relasi turunannya.
+     * Rilis yang dihapus dapat diimpor kembali dari sumber resmi.
+     *
+     * @param int[] $ids
+     * @return array{deleted:int,versions:string[],files:int}
+     */
+    public static function deleteReleases(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(
+            array_map('intval', $ids),
+            static fn (int $id): bool => $id > 0
+        )));
+        if ($ids === []) {
+            return ['deleted' => 0, 'versions' => [], 'files' => 0];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $releases = Database::fetchAll(
+            "SELECT id, version, archive_path FROM software_releases WHERE id IN ({$placeholders})",
+            $ids
+        );
+        if (!$releases) {
+            return ['deleted' => 0, 'versions' => [], 'files' => 0];
+        }
+        $releaseIds = array_map('intval', array_column($releases, 'id'));
+        $versionById = [];
+        $versions = [];
+        $paths = [];
+        foreach ($releases as $release) {
+            $rid = (int) $release['id'];
+            $versionById[$rid] = (string) $release['version'];
+            $versions[] = (string) $release['version'];
+            if (!empty($release['archive_path'])) {
+                $paths[] = (string) $release['archive_path'];
+            }
+        }
+        $releasePlaceholders = implode(',', array_fill(0, count($releaseIds), '?'));
+        $files = Database::fetchAll(
+            "SELECT release_id, file_path FROM release_files WHERE release_id IN ({$releasePlaceholders})",
+            $releaseIds
+        );
+        foreach ($files as $file) {
+            if (!empty($file['file_path'])) {
+                $paths[] = (string) $file['file_path'];
+            }
+        }
+
+        Database::transaction(function () use ($releaseIds, $releasePlaceholders): void {
+            $now = date('Y-m-d H:i:s');
+            Database::query(
+                "UPDATE installations SET current_release_id = NULL, updated_at = ? WHERE current_release_id IN ({$releasePlaceholders})",
+                array_merge([$now], $releaseIds)
+            );
+            Database::delete('software_releases', "id IN ({$releasePlaceholders})", $releaseIds);
+        });
+
+        $deletedFiles = 0;
+        foreach (array_values(array_unique($paths)) as $path) {
+            $deletedFiles += self::deleteReleaseFile($path);
+        }
+        foreach (array_values(array_unique($versionById)) as $version) {
+            self::deleteReleaseDirectory($version);
+        }
+
+        return ['deleted' => count($releaseIds), 'versions' => $versions, 'files' => $deletedFiles];
+    }
+
+    private static function deleteReleaseFile(string $relativePath): int
+    {
+        $clean = str_replace(['..', '\\'], ['', '/'], trim($relativePath));
+        if (!str_starts_with($clean, 'releases/')) {
+            return 0;
+        }
+        $absolute = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR
+            . str_replace('/', DIRECTORY_SEPARATOR, $clean);
+        if (is_file($absolute)) {
+            @unlink($absolute);
+            return 1;
+        }
+        return 0;
+    }
+
+    private static function deleteReleaseDirectory(string $version): void
+    {
+        $safeVersion = basename(str_replace('\\', '/', trim($version)));
+        if ($safeVersion === '' || $safeVersion === '.' || $safeVersion === '..') {
+            return;
+        }
+        $root = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR . 'releases';
+        $directory = $root . DIRECTORY_SEPARATOR . $safeVersion;
+        if (!is_dir($directory) || is_link($directory)) {
+            return;
+        }
+        foreach (scandir($directory) ?: [] as $entry) {
+            if ($entry === '.' || $entry === '..') {
+                continue;
+            }
+            $path = $directory . DIRECTORY_SEPARATOR . $entry;
+            if (is_file($path) && !is_link($path)) {
+                @unlink($path);
+            }
+        }
+        @rmdir($directory);
+    }
+
     public static function recordClientEvent(array $installation, ?array $license, ?int $releaseId, string $action, string $status, array $extra = []): void
     {
         Database::insert('simad_update_clients', array_merge([
