@@ -28,18 +28,7 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
 
 <div class="grid gap-5 lg:grid-cols-2">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-        <h2 class="text-sm font-semibold text-slate-900">Catatan Rilis</h2>
-        <div class="mt-4 space-y-4 text-xs leading-relaxed text-slate-600">
-            <?php if ($release['description']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Deskripsi</p><p class="whitespace-pre-line"><?= e($release['description']) ?></p></div><?php endif; ?>
-            <?php if ($release['changelog']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Changelog</p><p class="whitespace-pre-line"><?= e($release['changelog']) ?></p></div><?php endif; ?>
-            <?php if ($release['new_features']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Fitur baru</p><p class="whitespace-pre-line"><?= e($release['new_features']) ?></p></div><?php endif; ?>
-            <?php if ($release['bug_fixes']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Perbaikan</p><p class="whitespace-pre-line"><?= e($release['bug_fixes']) ?></p></div><?php endif; ?>
-            <?php if ($release['database_changes']): ?><div class="rounded-xl bg-amber-50 p-3 text-amber-800"><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide">Perubahan database</p><p class="whitespace-pre-line"><?= e($release['database_changes']) ?></p></div><?php endif; ?>
-        </div>
-    </section>
-
-    <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
-        <h2 class="text-sm font-semibold text-slate-900">Paket & Integritas</h2>
+        <h2 class="text-sm font-semibold text-slate-900">Paket &amp; Integritas</h2>
         <?php if (empty($files)): ?>
             <p class="mt-3 text-xs text-rose-600">Belum ada file. Rilis tidak dapat dipublikasikan.</p>
         <?php else: foreach ($files as $file): ?>
@@ -61,48 +50,54 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Dibuat</dt><dd class="text-slate-600"><?= e($release['creator_name'] ?: 'Sistem') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Tanggal</dt><dd class="text-slate-600"><?= e(datetime_id($release['created_at'])) ?></dd></div>
         </dl>
+        <div class="mt-4 space-y-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-600">
+            <p class="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Catatan Rilis</p>
+            <?php if ($release['description']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Deskripsi</p><p class="whitespace-pre-line"><?= e($release['description']) ?></p></div><?php endif; ?>
+            <?php if ($release['changelog']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Changelog</p><p class="whitespace-pre-line"><?= e($release['changelog']) ?></p></div><?php endif; ?>
+            <?php if ($release['new_features']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Fitur baru</p><p class="whitespace-pre-line"><?= e($release['new_features']) ?></p></div><?php endif; ?>
+            <?php if ($release['bug_fixes']): ?><div><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">Perbaikan</p><p class="whitespace-pre-line"><?= e($release['bug_fixes']) ?></p></div><?php endif; ?>
+            <?php if ($release['database_changes']): ?><div class="rounded-xl bg-amber-50 p-3 text-amber-800"><p class="mb-1 text-[10px] font-semibold uppercase tracking-wide">Perubahan database</p><p class="whitespace-pre-line"><?= e($release['database_changes']) ?></p></div><?php endif; ?>
+        </div>
+    </section>
+
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div><h2 class="text-sm font-semibold text-slate-900">Distribusi</h2><p class="text-[11px] text-slate-400">Status dilaporkan instalasi melalui API update report.</p></div>
+            <a href="<?= e(url('/updates/deployments')) ?>" class="shrink-0 text-[11px] font-medium text-navy-700 hover:underline">Semua distribusi</a>
+        </div>
+        <?php if (empty($deployments)): ?>
+            <p class="px-5 py-6 text-center text-xs text-slate-400">Belum ada target distribusi.</p>
+        <?php else: ?>
+        <div class="divide-y divide-slate-50">
+            <?php foreach ($deployments as $deployment): ?>
+            <div class="px-5 py-3.5 text-xs">
+                <div class="flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                        <p class="truncate font-medium text-slate-700"><?= e($deployment['installation_name']) ?></p>
+                        <p class="truncate text-[10px] text-slate-400"><?= e($deployment['domain']) ?> · <?= e($deployment['customer_name']) ?></p>
+                    </div>
+                    <?= badge($deployment['status']) ?>
+                </div>
+                <div class="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500">
+                    <span>Target <span class="font-mono text-slate-600"><?= e($deployment['target_version']) ?></span></span>
+                    <span><?= (int) $deployment['attempt_count'] ?>x percobaan</span>
+                    <span><?= e(ago($deployment['updated_at'])) ?></span>
+                </div>
+                <?php if ($canManage): ?>
+                <form action="<?= e(url('/updates/deployments/' . $deployment['id'] . '/status')) ?>" method="post" class="mt-2 flex items-center gap-1">
+                    <?= csrf_field() ?>
+                    <select name="status" class="rounded-lg border border-slate-200 px-2 py-1 text-[10px]">
+                        <?php foreach ($deploymentStatuses as $key): ?><option value="<?= $key ?>" <?= selected($deployment['status'], $key) ?>><?= status_label($key) ?></option><?php endforeach; ?>
+                    </select>
+                    <button class="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-200">Set</button>
+                </form>
+                <?php endif; ?>
+            </div>
+            <?php endforeach; ?>
+        </div>
+        <?php endif; ?>
     </section>
 </div>
-
-<section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
-    <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-        <div><h2 class="text-sm font-semibold text-slate-900">Distribusi</h2><p class="text-[11px] text-slate-400">Status dilaporkan instalasi melalui API update report.</p></div>
-        <a href="<?= e(url('/updates/deployments')) ?>" class="text-[11px] font-medium text-navy-700 hover:underline">Semua distribusi</a>
-    </div>
-    <?php if (empty($deployments)): ?>
-        <p class="px-5 py-6 text-center text-xs text-slate-400">Belum ada target distribusi.</p>
-    <?php else: ?>
-    <div class="overflow-x-auto">
-        <table class="w-full min-w-[900px] text-left text-xs">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-12 px-5 py-3">No</th><th class="px-5 py-3">Instalasi</th><th class="px-5 py-3">Pelanggan</th><th class="px-5 py-3">Target</th><th class="px-5 py-3">Percobaan</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Diperbarui</th></tr></thead>
-            <tbody class="divide-y divide-slate-50">
-                <?php foreach ($deployments as $index => $deployment): ?>
-                <tr>
-                    <td class="px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
-                    <td class="px-5 py-3"><p class="font-medium text-slate-700"><?= e($deployment['installation_name']) ?></p><p class="text-[10px] text-slate-400"><?= e($deployment['domain']) ?></p></td>
-                    <td class="px-5 py-3 text-slate-600"><?= e($deployment['customer_name']) ?></td>
-                    <td class="px-5 py-3 font-mono text-[11px] text-slate-500"><?= e($deployment['target_version']) ?></td>
-                    <td class="px-5 py-3 text-slate-500"><?= (int) $deployment['attempt_count'] ?>x</td>
-                    <td class="px-5 py-3">
-                        <?= badge($deployment['status']) ?>
-                        <?php if ($canManage): ?>
-                        <form action="<?= e(url('/updates/deployments/' . $deployment['id'] . '/status')) ?>" method="post" class="mt-1 flex items-center gap-1">
-                            <?= csrf_field() ?>
-                            <select name="status" class="rounded-lg border border-slate-200 px-2 py-1 text-[10px]">
-                                <?php foreach ($deploymentStatuses as $key): ?><option value="<?= $key ?>" <?= selected($deployment['status'], $key) ?>><?= status_label($key) ?></option><?php endforeach; ?>
-                            </select>
-                            <button class="rounded-lg bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-600 hover:bg-slate-200">Set</button>
-                        </form>
-                        <?php endif; ?>
-                    </td>
-                    <td class="px-5 py-3 text-slate-500"><?= e(ago($deployment['updated_at'])) ?></td>
-                </tr>
-                <?php endforeach; ?>
-            </tbody>
-        </table>
-    </div>
-    <?php endif; ?>
-</section>
 
 <?php if ($canManage): ?>
 <?= component('modal', [
