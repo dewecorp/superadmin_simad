@@ -285,6 +285,42 @@ final class LicenseApiController extends Controller
         }
         $releaseId = (int) $release['id'];
         $file = Database::fetch('SELECT * FROM release_files WHERE release_id = ? ORDER BY id LIMIT 1', [$releaseId]);
+        // Self-heal metadata rilis lama: signature wajib cocok dengan checksum ZIP aktual.
+        // Ini mencegah API mengirim signature stale meski paket sudah benar.
+        if ($file) {
+            $absolute = SBM_STORAGE . DIRECTORY_SEPARATOR . 'private' . DIRECTORY_SEPARATOR
+                . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, (string) ($file['file_path'] ?? ''));
+            $checksum = is_file($absolute) ? hash_file('sha256', $absolute) : false;
+            $keyId = SigningService::keyId(SigningService::RELEASE);
+            $currentSignature = (string) ($file['signature'] ?? '');
+            $valid = is_string($checksum) && $checksum !== '' && $currentSignature !== ''
+                && SigningService::verify($checksum, $currentSignature, SigningService::RELEASE, (string) ($file['signing_key_id'] ?: $keyId));
+            if (is_string($checksum) && $checksum !== '' && !$valid && SigningService::isConfigured(SigningService::RELEASE)) {
+                $newSignature = SigningService::sign($checksum, SigningService::RELEASE);
+                $now = date('Y-m-d H:i:s');
+                Database::transaction(function () use ($releaseId, $file, $checksum, $newSignature, $keyId, $now): void {
+                    Database::update('release_files', [
+                        'checksum_sha256' => strtolower($checksum),
+                        'signature' => $newSignature,
+                        'signature_algorithm' => 'ed25519',
+                        'signing_key_id' => $keyId,
+                        'signed_at' => $now,
+                    ], 'id = ?', [(int) $file['id']]);
+                    Database::update('software_releases', [
+                        'signature' => $newSignature,
+                        'signature_algorithm' => 'ed25519',
+                        'signing_key_id' => $keyId,
+                        'signed_at' => $now,
+                        'updated_at' => $now,
+                    ], 'id = ?', [$releaseId]);
+                });
+                $file['checksum_sha256'] = strtolower($checksum);
+                $file['signature'] = $newSignature;
+                $file['signing_key_id'] = $keyId;
+                $release['signature'] = $newSignature;
+                $release['signing_key_id'] = $keyId;
+            }
+        }
         $dependencies = [];
         if (!empty($release['dependencies'])) {
             $decoded = json_decode((string) $release['dependencies'], true);
