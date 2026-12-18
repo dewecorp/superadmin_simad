@@ -13,6 +13,7 @@
         initDropdowns();
         initModals();
         initConfirmations();
+        initProgressForms();
         initTableSearch();
         initAutoFilters();
         initCopyButtons();
@@ -160,6 +161,8 @@
                 $$('[data-modal]:not(.hidden)').forEach(closeModal);
             }
         });
+        // Progress modal sengaja tidak ikut ditutup oleh Escape/klik latar
+        // karena proses server mungkin masih berjalan.
     }
 
     function initAutoModal() {
@@ -172,7 +175,11 @@
             form.addEventListener('submit', function (event) {
                 event.preventDefault();
                 if (form.dataset.confirmed === '1') {
-                    form.submit();
+                    if (form.hasAttribute('data-progress-form')) {
+                        form.dispatchEvent(new CustomEvent('sbm:progress-submit'));
+                    } else {
+                        form.submit();
+                    }
                     return;
                 }
                 Swal.fire({
@@ -196,11 +203,245 @@
                             hidden.value = submitter.value;
                             form.appendChild(hidden);
                         }
-                        form.submit();
+                        if (form.hasAttribute('data-progress-form')) {
+                            form.dispatchEvent(new CustomEvent('sbm:progress-submit'));
+                        } else {
+                            form.submit();
+                        }
                     }
                 });
             });
         });
+    }
+
+    function initProgressForms() {
+        const modal = $('[data-progress-modal]');
+        const forms = $$('form[data-progress-form]');
+        if (!modal || !forms.length) return;
+
+        const titleEl = $('[data-progress-title]', modal);
+        const descEl = $('[data-progress-description]', modal);
+        const labelEl = $('[data-progress-label]', modal);
+        const percentEl = $('[data-progress-percent]', modal);
+        const trackEl = $('[data-progress-track]', modal);
+        const barEl = $('[data-progress-bar]', modal);
+        const noteEl = $('[data-progress-note]', modal);
+        const loaderEl = $('[data-progress-loader]', modal);
+        const successEl = $('[data-progress-success]', modal);
+        const errorEl = $('[data-progress-error]', modal);
+        const footerEl = $('[data-progress-footer]', modal);
+        const closeEl = $('[data-progress-close]', modal);
+        const progressUrl = modal.dataset.progressUrl || '';
+        const defaultNote = noteEl ? noteEl.textContent : '';
+        let pollTimer = null;
+        let pollingOp = '';
+        let active = false;
+        let currentPercent = 0;
+
+        const refreshIcons = () => {
+            if (window.lucide) window.lucide.createIcons({ attrs: { 'aria-hidden': 'true' } });
+        };
+
+        const setState = (state) => {
+            loaderEl?.classList.toggle('hidden', state !== 'loading');
+            successEl?.classList.toggle('hidden', state !== 'success');
+            errorEl?.classList.toggle('hidden', state !== 'error');
+        };
+
+        const setProgress = (percent, label) => {
+            const value = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+            currentPercent = Math.max(currentPercent, value);
+            if (barEl) barEl.style.width = currentPercent + '%';
+            if (percentEl) percentEl.textContent = currentPercent + '%';
+            if (trackEl) trackEl.setAttribute('aria-valuenow', String(currentPercent));
+            if (label && labelEl) labelEl.textContent = label;
+        };
+
+        const stopPolling = () => {
+            if (pollTimer !== null) {
+                window.clearTimeout(pollTimer);
+                pollTimer = null;
+            }
+            pollingOp = '';
+        };
+
+        const applyProgress = (progress) => {
+            if (!progress || !active) return;
+            setProgress(progress.percent, progress.label || '');
+        };
+
+        const poll = async (op) => {
+            if (!active || pollingOp !== op || !progressUrl) return;
+            const url = progressUrl.replace('__OP__', encodeURIComponent(op));
+            try {
+                const response = await fetch(url, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    cache: 'no-store',
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data && data.ok === true && data.progress) {
+                        applyProgress(data.progress);
+                    }
+                }
+            } catch (error) {
+                // Server masih memproses; lanjutkan polling.
+            }
+            if (active && pollingOp === op) {
+                pollTimer = window.setTimeout(() => poll(op), 350);
+            }
+        };
+
+        const startPolling = (op) => {
+            stopPolling();
+            if (!progressUrl) return;
+            pollingOp = op;
+            pollTimer = window.setTimeout(() => poll(op), 150);
+        };
+
+        const openProgress = (form) => {
+            active = true;
+            currentPercent = 0;
+            stopPolling();
+            if (titleEl) titleEl.textContent = form.dataset.progressTitle || 'Memproses';
+            if (descEl) descEl.textContent = form.dataset.progressDescription || '';
+            if (labelEl) labelEl.textContent = 'Menyiapkan proses...';
+            if (percentEl) percentEl.textContent = '0%';
+            if (barEl) barEl.style.width = '0%';
+            if (trackEl) trackEl.setAttribute('aria-valuenow', '0');
+            if (noteEl) noteEl.textContent = defaultNote;
+            footerEl?.classList.add('hidden');
+            footerEl?.classList.remove('flex');
+            setState('loading');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            document.body.classList.add('overflow-hidden');
+        };
+
+        const finishSuccess = (label) => {
+            active = false;
+            stopPolling();
+            setProgress(100, label || 'Selesai.');
+            setState('success');
+            if (noteEl) noteEl.textContent = 'Halaman akan dialihkan...';
+            refreshIcons();
+        };
+
+        const failProgress = (message) => {
+            active = false;
+            stopPolling();
+            setState('error');
+            if (labelEl) labelEl.textContent = message || 'Proses gagal. Silakan coba lagi.';
+            if (percentEl) percentEl.textContent = currentPercent + '%';
+            if (noteEl) noteEl.textContent = 'Periksa pesan di atas, lalu tutup dan coba lagi.';
+            footerEl?.classList.remove('hidden');
+            footerEl?.classList.add('flex');
+            refreshIcons();
+        };
+
+        const closeProgress = () => {
+            active = false;
+            stopPolling();
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            document.body.classList.remove('overflow-hidden');
+        };
+
+        const randomOpId = () => {
+            const bytes = new Uint8Array(16);
+            if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        };
+
+        const runAjax = async (form) => {
+            const op = randomOpId();
+            openProgress(form);
+            setProgress(3, 'Mengirim permintaan ke server...');
+            startPolling(op);
+            try {
+                const body = new URLSearchParams();
+                new FormData(form).forEach((value, key) => {
+                    if (typeof value === 'string') body.append(key, value);
+                });
+                if (!body.has('_token')) {
+                    const token = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+                    if (token) body.set('_token', token);
+                }
+                body.set('progress_op', op);
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    credentials: 'same-origin',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                    body: body.toString(),
+                });
+                let data = null;
+                try {
+                    data = await response.json();
+                } catch (error) {
+                    data = null;
+                }
+                if (!response.ok || !data || data.ok !== true) {
+                    throw new Error((data && data.message) ? data.message : 'Proses gagal. Silakan coba lagi.');
+                }
+                finishSuccess(data.message || 'Selesai.');
+                const target = data.redirect || window.location.href;
+                await new Promise((resolve) => window.setTimeout(resolve, 650));
+                window.location.assign(target);
+            } catch (error) {
+                failProgress(error && error.message ? error.message : 'Proses gagal. Silakan coba lagi.');
+            }
+        };
+
+        const runNative = (form) => {
+            openProgress(form);
+            setProgress(18, 'Mengirim permintaan...');
+            let width = 18;
+            const trickle = window.setInterval(() => {
+                if (!active) return;
+                width = Math.min(88, width + Math.max(1, (90 - width) * 0.08));
+                setProgress(width, width < 55 ? 'Memproses di server...' : 'Menyelesaikan proses...');
+            }, 450);
+            const stopTrickle = () => window.clearInterval(trickle);
+            window.addEventListener('pagehide', stopTrickle, { once: true });
+            window.setTimeout(() => {
+                stopTrickle();
+                form.submit();
+            }, 120);
+        };
+
+        const submitProgressForm = (form) => {
+            if (active) return;
+            const nativeMode = form.dataset.progressMode === 'native';
+            if (nativeMode) {
+                runNative(form);
+            } else {
+                runAjax(form);
+            }
+        };
+
+        forms.forEach((form) => {
+            form.addEventListener('submit', (event) => {
+                if (form.hasAttribute('data-confirm') && form.dataset.confirmed !== '1') return;
+                event.preventDefault();
+                submitProgressForm(form);
+            });
+            form.addEventListener('sbm:progress-submit', () => submitProgressForm(form));
+        });
+
+        closeEl?.addEventListener('click', closeProgress);
     }
 
     function initTableSearch() {

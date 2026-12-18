@@ -10,7 +10,7 @@ $available = !empty($source['available']) && is_array($latest);
 
 $actions = '<a href="' . e(url('/updates/deployments')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Status distribusi</a>';
 if ($canManage) {
-    $actions .= '<form action="' . e(url('/updates/refresh')) . '" method="post" class="inline">' . csrf_field()
+    $actions .= '<form action="' . e(url('/updates/refresh')) . '" method="post" class="inline" data-progress-form data-progress-title="Memeriksa Sumber Rilis" data-progress-description="Menghubungi sumber rilis resmi dan membandingkan commit terbaru.">' . csrf_field()
         . '<button type="submit" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800">'
         . '<i data-lucide="refresh-cw" class="mr-1.5 inline h-4 w-4"></i>Periksa sumber</button></form>';
 }
@@ -89,7 +89,7 @@ if ($canManage) {
                     <span class="text-[11px] text-slate-400">Rilis ini sudah diterbitkan dan dapat diperiksa SIMAD melalui API.</span>
                 <?php elseif ($available): ?>
                     <?php if ($canManage): ?>
-                        <form action="<?= e(url('/updates/import')) ?>" method="post" data-confirm="Terbitkan rilis v<?= e((string) $latest['version']) ?> dan buka pembaruan untuk instalasi aktif? Paket akan diunduh, dihitung checksum, dan ditandatangani." data-confirm-title="Terbitkan Rilis">
+                        <form action="<?= e(url('/updates/import')) ?>" method="post" data-confirm="Terbitkan rilis v<?= e((string) $latest['version']) ?> dan buka pembaruan untuk instalasi aktif? Paket akan diunduh, dihitung checksum, dan ditandatangani." data-confirm-title="Terbitkan Rilis" data-progress-form data-progress-title="Menerbitkan Rilis v<?= e((string) $latest['version']) ?>" data-progress-description="Mengunduh arsip rilis resmi, memverifikasi checksum dan tanda tangan, lalu membukanya untuk instalasi aktif.">
                             <?= csrf_field() ?>
                             <input type="hidden" name="sha" value="<?= e((string) $latest['sha']) ?>">
                             <button type="submit" class="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700">
@@ -144,3 +144,5 @@ if ($canManage) {
     <?= App\Core\Pagination::links($meta) ?>
     <?php endif; ?>
 </div>
+
+<?= component('progress-modal') ?>

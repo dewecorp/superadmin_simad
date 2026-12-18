@@ -28,6 +28,8 @@ final class ClientReleaseService
 {
     private const CACHE_FILE = 'client_release_check.json';
     private const META_FILE = 'client_release_meta.json';
+    private const PROGRESS_PREFIX = 'client_release_progress_';
+    private const PROGRESS_TTL = 1800;
     private const CACHE_SECONDS = 300;
     private const RATE_LIMIT_FALLBACK_SECONDS = 3600;
 
@@ -154,9 +156,10 @@ final class ClientReleaseService
      *
      * @return array{already:bool,release_id:int,version:string,deployments:int,sha:string}
      */
-    public static function import(string $sha, ?int $adminId = null): array
+    public static function import(string $sha, ?int $adminId = null, ?string $progressId = null): array
     {
         $sha = strtolower(trim($sha));
+        self::reportProgress($progressId, $adminId, 'validate', 'Memvalidasi permintaan rilis...', 5);
         if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
             throw new ClientReleaseException('Commit rilis tidak valid.');
         }
@@ -169,6 +172,7 @@ final class ClientReleaseService
 
         // Jangan pernah memercayai commit dari input pengguna: cocokkan dengan
         // commit resmi terbaru yang baru saja divalidasi.
+        self::reportProgress($progressId, $adminId, 'validate', 'Memeriksa commit resmi terbaru...', 10);
         $latest = self::latestCommitForImport();
         if (!hash_equals($latest['sha'], $sha)) {
             throw new ClientReleaseException('Rilis sumber berubah. Periksa ulang sebelum menerbitkan.');
@@ -176,6 +180,14 @@ final class ClientReleaseService
 
         $existing = self::findImported($sha);
         if ($existing !== null) {
+            self::reportProgress($progressId, $adminId, 'done', 'Rilis v' . $existing['version'] . ' sudah tersedia.', 100, 'done', [
+                'result' => [
+                    'already' => true,
+                    'release_id' => (int) $existing['id'],
+                    'version' => (string) $existing['version'],
+                    'deployments' => 0,
+                ],
+            ]);
             return [
                 'already' => true,
                 'release_id' => (int) $existing['id'],
@@ -187,7 +199,9 @@ final class ClientReleaseService
 
         $temp = self::tempPath();
         try {
-            self::downloadArchive($sha, $temp);
+            self::reportProgress($progressId, $adminId, 'download', 'Mengunduh arsip rilis v' . $latest['version'] . '...', 12);
+            self::downloadArchive($sha, $temp, $progressId, $adminId);
+            self::reportProgress($progressId, $adminId, 'verify', 'Memvalidasi isi arsip rilis...', 55);
             self::validateArchive($temp);
 
             $version = (string) $latest['version'];
@@ -208,6 +222,7 @@ final class ClientReleaseService
             }
             @chmod($absolute, 0640);
 
+            self::reportProgress($progressId, $adminId, 'integrity', 'Menghitung checksum SHA-256 & tanda tangan Ed25519...', 68);
             $checksum = hash_file('sha256', $absolute);
             if (!is_string($checksum) || strlen($checksum) !== 64) {
                 @unlink($absolute);
@@ -221,6 +236,7 @@ final class ClientReleaseService
             $releaseDate = (string) date('Y-m-d', strtotime($latest['date']));
             $name = mb_substr((string) $latest['subject'], 0, 150);
 
+            self::reportProgress($progressId, $adminId, 'save', 'Menyimpan rilis & paket ke database...', 82);
             try {
                 $releaseId = Database::transaction(function () use (
                     $latest, $checksum, $signature, $keyId, $now, $releaseDate, $name,
@@ -272,8 +288,17 @@ final class ClientReleaseService
                 throw $e;
             }
 
+            self::reportProgress($progressId, $adminId, 'open', 'Membuka pembaruan untuk instalasi aktif...', 92);
             $deployments = self::openForInstallations($releaseId, (string) $latest['version']);
             self::clearCache();
+            self::reportProgress($progressId, $adminId, 'done', 'Rilis v' . $latest['version'] . ' berhasil diterbitkan.', 100, 'done', [
+                'result' => [
+                    'already' => false,
+                    'release_id' => $releaseId,
+                    'version' => (string) $latest['version'],
+                    'deployments' => $deployments,
+                ],
+            ]);
 
             return [
                 'already' => false,
@@ -641,7 +666,7 @@ final class ClientReleaseService
         }
     }
 
-    private static function downloadArchive(string $sha, string $destination): void
+    private static function downloadArchive(string $sha, string $destination, ?string $progressId = null, ?int $adminId = null): void
     {
         if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
             throw new ClientReleaseException('Versi rilis tidak valid.');
@@ -650,12 +675,139 @@ final class ClientReleaseService
         $repo = (string) ($config['repository'] ?? '');
         $url = rtrim((string) ($config['archive_base'] ?? 'https://codeload.github.com'), '/')
             . '/' . $repo . '/zip/' . $sha;
-        $bytes = self::httpGet($url, (int) ($config['max_archive_bytes'] ?? 100 * 1024 * 1024), ['Accept: application/zip']);
+        $onProgress = static function (int $received, ?int $total) use ($progressId, $adminId): void {
+            if ($progressId === null || $adminId === null) {
+                return;
+            }
+            $fraction = $total !== null && $total > 0
+                ? min(1.0, $received / $total)
+                : min(1.0, $received / (24 * 1024 * 1024));
+            $percent = 12 + (int) floor($fraction * 40);
+            $mb = number_format($received / 1048576, 2, ',', '.');
+            $label = 'Mengunduh arsip rilis... ' . $mb . ' MB';
+            if ($total !== null && $total > 0) {
+                $label .= ' / ' . number_format($total / 1048576, 2, ',', '.') . ' MB';
+            }
+            self::reportProgress($progressId, $adminId, 'download', $label, $percent, 'running', [
+                'bytes' => $received,
+                'total_bytes' => $total,
+            ]);
+        };
+        $bytes = self::httpGet($url, (int) ($config['max_archive_bytes'] ?? 100 * 1024 * 1024), ['Accept: application/zip'], $onProgress);
         if ($bytes === '') {
             throw new ClientReleaseException('Arsip rilis kosong.');
         }
         if (file_put_contents($destination, $bytes, LOCK_EX) !== strlen($bytes)) {
             throw new ClientReleaseException('Arsip rilis gagal disimpan sementara.');
+        }
+    }
+
+    /**
+     * Tulis status proses rilis untuk modal progres di halaman Rilis & Update.
+     * Status disimpan per operasi di penyimpanan privat agar dapat di-polling
+     * tanpa mengunci sesi PHP.
+     */
+    public static function reportProgress(
+        ?string $operationId,
+        ?int $adminId,
+        string $stage,
+        string $label,
+        int $percent,
+        string $status = 'running',
+        array $extra = []
+    ): void {
+        $operationId = strtolower(trim((string) $operationId));
+        if ($adminId === null || $adminId <= 0 || !self::isValidProgressId($operationId)) {
+            return;
+        }
+        $path = self::progressPath($operationId);
+        $data = [
+            'op' => $operationId,
+            'admin_id' => $adminId,
+            'status' => in_array($status, ['running', 'done', 'error'], true) ? $status : 'running',
+            'stage' => $stage,
+            'label' => mb_substr($label, 0, 300),
+            'percent' => max(0, min(100, $percent)),
+            'updated_at' => time(),
+        ];
+        $existing = self::readProgress($operationId);
+        $data['started_at'] = (int) ($existing['started_at'] ?? time());
+        foreach ($extra as $key => $value) {
+            if ($key !== 'op' && $key !== 'admin_id' && $key !== 'updated_at' && $key !== 'started_at') {
+                $data[$key] = $value;
+            }
+        }
+        $directory = dirname($path);
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return;
+        }
+        $handle = @fopen($path, 'c+');
+        if ($handle === false) {
+            return;
+        }
+        if (@flock($handle, LOCK_EX)) {
+            ftruncate($handle, 0);
+            rewind($handle);
+            fwrite($handle, (string) json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            fflush($handle);
+            @flock($handle, LOCK_UN);
+        }
+        fclose($handle);
+
+        if (random_int(1, 40) === 1) {
+            self::pruneProgressFiles();
+        }
+    }
+
+    public static function readProgress(string $operationId): ?array
+    {
+        $operationId = strtolower(trim($operationId));
+        if (!self::isValidProgressId($operationId)) {
+            return null;
+        }
+        $path = self::progressPath($operationId);
+        if (!is_file($path)) {
+            return null;
+        }
+        $handle = @fopen($path, 'rb');
+        if ($handle === false) {
+            return null;
+        }
+        $raw = '';
+        if (@flock($handle, LOCK_SH)) {
+            $raw = (string) stream_get_contents($handle);
+            @flock($handle, LOCK_UN);
+        }
+        fclose($handle);
+        if ($raw === '') {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : null;
+    }
+
+    public static function isValidProgressId(string $operationId): bool
+    {
+        return (bool) preg_match('/^[a-f0-9]{16,32}$/', $operationId);
+    }
+
+    public static function progressIsFresh(array $progress): bool
+    {
+        return (time() - (int) ($progress['updated_at'] ?? 0)) <= self::PROGRESS_TTL;
+    }
+
+    private static function progressPath(string $operationId): string
+    {
+        return self::privatePath(self::PROGRESS_PREFIX . $operationId . '.json');
+    }
+
+    private static function pruneProgressFiles(): void
+    {
+        $cutoff = time() - self::PROGRESS_TTL;
+        foreach ((array) @glob(self::privatePath(self::PROGRESS_PREFIX . '*.json')) as $file) {
+            if (is_string($file) && is_file($file) && (int) @filemtime($file) < $cutoff) {
+                @unlink($file);
+            }
         }
     }
 
@@ -767,7 +919,7 @@ final class ClientReleaseService
     /**
      * @return array{status:int,body:string,headers:array<string,string>,error:?string}
      */
-    private static function httpRequest(string $url, int $maxBytes, array $headers = [], int $timeout = 120): array
+    private static function httpRequest(string $url, int $maxBytes, array $headers = [], int $timeout = 120, ?callable $onProgress = null): array
     {
         $config = self::config();
         $parts = parse_url($url);
@@ -783,6 +935,7 @@ final class ClientReleaseService
         $body = '';
         $sizeExceeded = false;
         $responseHeaders = [];
+        $lastProgressAt = 0.0;
         $handle = curl_init($url);
         if ($handle === false) {
             throw new ClientReleaseException('Koneksi ke sumber rilis tidak dapat dibuat.');
@@ -805,12 +958,20 @@ final class ClientReleaseService
                 }
                 return strlen($line);
             },
-            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$sizeExceeded, $maxBytes): int {
+            CURLOPT_WRITEFUNCTION => static function ($ch, string $chunk) use (&$body, &$sizeExceeded, $maxBytes, $onProgress, &$responseHeaders, &$lastProgressAt): int {
                 if (strlen($body) + strlen($chunk) > $maxBytes) {
                     $sizeExceeded = true;
                     return 0;
                 }
                 $body .= $chunk;
+                if ($onProgress !== null) {
+                    $now = microtime(true);
+                    if ($lastProgressAt === 0.0 || ($now - $lastProgressAt) >= 0.2) {
+                        $lastProgressAt = $now;
+                        $total = isset($responseHeaders['content-length']) ? (int) $responseHeaders['content-length'] : null;
+                        $onProgress(strlen($body), $total !== null && $total > 0 ? $total : null);
+                    }
+                }
                 return strlen($chunk);
             },
         ];
@@ -838,9 +999,9 @@ final class ClientReleaseService
         ];
     }
 
-    private static function httpGet(string $url, int $maxBytes, array $headers = []): string
+    private static function httpGet(string $url, int $maxBytes, array $headers = [], ?callable $onProgress = null): string
     {
-        $response = self::httpRequest($url, $maxBytes, $headers, 120);
+        $response = self::httpRequest($url, $maxBytes, $headers, 120, $onProgress);
         if ((int) $response['status'] !== 200) {
             error_log('Client release HTTP status: ' . (int) $response['status'] . ' for ' . $url);
             throw new ClientReleaseException('Sumber rilis resmi menolak permintaan.');

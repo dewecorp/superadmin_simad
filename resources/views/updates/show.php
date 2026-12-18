@@ -17,11 +17,11 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
     <?php if ($canManage): ?>
     <div class="flex flex-wrap gap-2">
         <?php if ($release['status'] === 'draft'): ?>
-            <form action="<?= e(url('/updates/' . $release['id'] . '/publish')) ?>" method="post" data-confirm="Publikasikan rilis ini? Instalasi akan dapat mengunduh paket." data-confirm-title="Publikasikan Rilis"><?= csrf_field() ?><button class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Publikasikan</button></form>
+            <form action="<?= e(url('/updates/' . $release['id'] . '/publish')) ?>" method="post" data-confirm="Publikasikan rilis ini? Instalasi akan dapat mengunduh paket." data-confirm-title="Publikasikan Rilis" data-progress-form data-progress-mode="native" data-progress-title="Mempublikasikan Rilis" data-progress-description="Memvalidasi paket dan membuka rilis untuk diunduh instalasi."><?= csrf_field() ?><button class="rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700">Publikasikan</button></form>
             <button type="button" data-modal-open="modal-edit-release" class="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">Edit</button>
         <?php endif; ?>
         <?php if ($release['status'] === 'published'): ?><button type="button" data-modal-open="modal-deploy-release" class="rounded-xl bg-navy-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-navy-800">Atur target paket</button><?php endif; ?>
-        <?php if (!empty($files)): ?><form action="<?= e(url('/updates/' . $release['id'] . '/sign')) ?>" method="post" data-confirm="Hitung ulang checksum dan tanda tangani ulang paket dengan kunci Ed25519?" data-confirm-title="Tanda Tangani Ulang Rilis"><?= csrf_field() ?><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"><?= !empty($release['signature']) ? 'Tanda Tangani Ulang' : 'Tandatangani' ?></button></form><?php endif; ?>
+        <?php if (!empty($files)): ?><form action="<?= e(url('/updates/' . $release['id'] . '/sign')) ?>" method="post" data-confirm="Hitung ulang checksum dan tanda tangani ulang paket dengan kunci Ed25519?" data-confirm-title="Tanda Tangani Ulang Rilis" data-progress-form data-progress-mode="native" data-progress-title="Menandatangani Rilis" data-progress-description="Menghitung ulang checksum SHA-256 dan menandatangani paket dengan kunci Ed25519."><?= csrf_field() ?><button class="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"><?= !empty($release['signature']) ? 'Tanda Tangani Ulang' : 'Tandatangani' ?></button></form><?php endif; ?>
     </div>
     <?php endif; ?>
 </div>
@@ -142,3 +142,5 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
 ]) ?>
 <?php endif; ?>
 <?php endif; ?>
+
+<?= component('progress-modal') ?>

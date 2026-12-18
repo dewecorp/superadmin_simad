@@ -89,6 +89,53 @@ final class UpdateController extends Controller
     public function refresh(): void
     {
         $this->authorize('releases.manage');
+        $json = $this->wantsJson();
+        $adminId = Auth::id();
+        if ($json) {
+            session_write_close();
+            $op = trim((string) $this->request->input('progress_op', ''));
+            try {
+                ClientReleaseService::reportProgress($op, $adminId, 'cache', 'Membersihkan cache sumber...', 12);
+                ClientReleaseService::clearCache();
+                ClientReleaseService::reportProgress($op, $adminId, 'check', 'Memeriksa rilis terbaru di sumber resmi...', 30);
+                $source = ClientReleaseService::check(true);
+                ClientReleaseService::reportProgress($op, $adminId, 'finish', 'Menyimpan hasil pemeriksaan...', 88);
+                if (!empty($source['ok'])) {
+                    if (!empty($source['available'])) {
+                        $type = 'info';
+                        $title = 'Rilis Baru Ditemukan';
+                        $message = 'Sumber resmi memiliki rilis v' . ($source['latest']['version'] ?? '') . ' yang belum diterbitkan.';
+                        $extra = [];
+                    } else {
+                        $type = 'success';
+                        $title = 'Sumber Resmi Diperiksa';
+                        $message = 'Rilis terbaru pada sumber resmi sudah diterbitkan.';
+                        $extra = ['sticky' => true];
+                    }
+                } else {
+                    $type = 'warning';
+                    $title = 'Sumber Belum Dapat Diperiksa';
+                    $message = (string) ($source['message'] ?? 'Coba lagi beberapa saat.');
+                    $extra = [];
+                }
+                ClientReleaseService::reportProgress($op, $adminId, 'done', $message, 100, 'done');
+                $this->reopenSession();
+                flash($type, $title, $message, $extra);
+                $this->json([
+                    'ok' => true,
+                    'title' => $title,
+                    'message' => $message,
+                    'type' => $type,
+                    'redirect' => url('/updates'),
+                ]);
+            } catch (Throwable $e) {
+                error_log('Release source refresh failed: ' . $e->getMessage());
+                $message = 'Sumber rilis resmi belum dapat diperiksa. Coba lagi beberapa saat.';
+                ClientReleaseService::reportProgress($op, $adminId, 'error', $message, 100, 'error');
+                $this->json(['ok' => false, 'message' => $message], 503);
+            }
+        }
+
         ClientReleaseService::clearCache();
         $source = ClientReleaseService::check(true);
         if (!empty($source['ok'])) {
@@ -106,13 +153,56 @@ final class UpdateController extends Controller
     public function import(): void
     {
         $this->authorize('releases.manage');
+        $json = $this->wantsJson();
+        $adminId = Auth::id();
         $sha = strtolower(trim((string) $this->request->input('sha', '')));
+        if ($json) {
+            $op = trim((string) $this->request->input('progress_op', ''));
+            if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+                $this->json(['ok' => false, 'message' => 'Pilih rilis dari sumber resmi terlebih dahulu.'], 422);
+            }
+            // Lepas kunci sesi agar polling progres tidak tertahan selama unduhan.
+            // Sesi dibuka kembali sebelum flash disimpan.
+            session_write_close();
+            try {
+                $result = ClientReleaseService::import($sha, $adminId, $op);
+            } catch (ClientReleaseException $e) {
+                ClientReleaseService::reportProgress($op, $adminId, 'error', $e->getMessage(), 100, 'error');
+                $this->json(['ok' => false, 'message' => $e->getMessage()], 422);
+            } catch (Throwable $e) {
+                error_log('Release import failed: ' . $e->getMessage());
+                $message = 'Terjadi kesalahan saat menerbitkan rilis. Periksa log server.';
+                ClientReleaseService::reportProgress($op, $adminId, 'error', $message, 100, 'error');
+                $this->json(['ok' => false, 'message' => $message], 500);
+            }
+
+            $redirect = url('/updates/' . (int) $result['release_id']);
+            $flash = !empty($result['already'])
+                ? ['info', 'Rilis Sudah Ada', 'Rilis v' . $result['version'] . ' sudah diterbitkan sebelumnya.', []]
+                : ['success', 'Rilis Diterbitkan', 'v' . $result['version'] . ' siap dipasang daring. ' . (int) $result['deployments'] . ' instalasi aktif dibuka untuk pembaruan.', []];
+            if (empty($result['already'])) {
+                $this->audit('release.imported', 'release', (string) $result['release_id'], 'Rilis ' . $result['version'] . ' diterbitkan dari sumber resmi', [
+                    'commit' => $sha,
+                    'deployments' => (int) $result['deployments'],
+                ]);
+            }
+            $this->reopenSession();
+            flash($flash[0], $flash[1], $flash[2], $flash[3]);
+            $this->json([
+                'ok' => true,
+                'already' => !empty($result['already']),
+                'version' => $result['version'],
+                'release_id' => (int) $result['release_id'],
+                'redirect' => $redirect,
+            ]);
+        }
+
         if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
             flash('error', 'Rilis Tidak Valid', 'Pilih rilis dari sumber resmi terlebih dahulu.');
             redirect('/updates');
         }
         try {
-            $result = ClientReleaseService::import($sha, Auth::id());
+            $result = ClientReleaseService::import($sha, $adminId);
         } catch (ClientReleaseException $e) {
             flash('error', 'Rilis Gagal Diterbitkan', $e->getMessage());
             redirect('/updates');
@@ -136,6 +226,36 @@ final class UpdateController extends Controller
             'v' . $result['version'] . ' siap dipasang daring. ' . (int) $result['deployments'] . ' instalasi aktif dibuka untuk pembaruan.'
         );
         redirect('/updates/' . (int) $result['release_id']);
+    }
+
+    public function progress(string $op): void
+    {
+        $this->authorize('releases.view');
+        $adminId = Auth::id();
+        session_write_close();
+        if (!ClientReleaseService::isValidProgressId($op)) {
+            $this->json(['ok' => false, 'message' => 'Operasi tidak valid.'], 404);
+        }
+        $progress = ClientReleaseService::readProgress($op);
+        if (!$progress || (int) ($progress['admin_id'] ?? 0) !== (int) $adminId || !ClientReleaseService::progressIsFresh($progress)) {
+            $this->json(['ok' => false, 'message' => 'Progres tidak ditemukan.'], 404);
+        }
+        $this->json(['ok' => true, 'progress' => $progress]);
+    }
+
+    private function wantsJson(): bool
+    {
+        if (strtolower((string) $this->request->header('X-Requested-With')) === 'xmlhttprequest') {
+            return true;
+        }
+        return str_contains(strtolower((string) $this->request->header('Accept')), 'application/json');
+    }
+
+    private function reopenSession(): void
+    {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
     }
 
     public function show(string $id): void

@@ -134,6 +134,7 @@ $router->post('/features/{id}/grant', [FeatureRequestController::class, 'grantFe
 $router->get('/updates', [UpdateController::class, 'index'], ['auth', 'permission:releases.view']);
 $router->post('/updates/refresh', [UpdateController::class, 'refresh'], ['auth', 'permission:releases.manage']);
 $router->post('/updates/import', [UpdateController::class, 'import'], ['auth', 'permission:releases.manage']);
+$router->get('/updates/progress/{op}', [UpdateController::class, 'progress'], ['auth', 'permission:releases.view']);
 $router->get('/updates/deployments', [UpdateController::class, 'deployments'], ['auth', 'permission:releases.view']);
 $router->get('/updates/{id}', [UpdateController::class, 'show'], ['auth', 'permission:releases.view']);
 $router->post('/updates/{id}/update', [UpdateController::class, 'update'], ['auth', 'permission:releases.manage']);
