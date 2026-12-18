@@ -348,6 +348,7 @@ final class LicenseApiController extends Controller
                 'signature' => $release['signature'] ?? null,
                 'signature_algorithm' => $release['signature_algorithm'] ?? 'ed25519',
                 'signing_key_id' => $release['signing_key_id'] ?? null,
+                'signing_public_key' => SigningService::publicKey(SigningService::RELEASE),
                 'signed_at' => $release['signed_at'] ?? null,
                 'assigned' => !empty($release['deployment_id']),
                 'file' => $file ? [
