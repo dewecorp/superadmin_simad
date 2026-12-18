@@ -28,6 +28,8 @@ final class ClientReleaseService
 {
     private const CACHE_FILE = 'client_release_check.json';
     private const META_FILE = 'client_release_meta.json';
+    private const SYNC_LOCK_FILE = 'client_release_sync.lock';
+    private const SYNC_LOG_FILE = 'release-sync.log';
     private const PROGRESS_PREFIX = 'client_release_progress_';
     private const PROGRESS_TTL = 1800;
     private const CACHE_SECONDS = 300;
@@ -148,6 +150,203 @@ final class ClientReleaseService
             if (is_string($json)) {
                 @file_put_contents($metaPath, $json, LOCK_EX);
             }
+        }
+    }
+
+    /**
+     * Sinkronisasi otomatis: periksa sumber resmi, terbitkan commit baru,
+     * lalu pastikan semua instalasi aktif memiliki deployment untuk rilis
+     * terbaru. Aman dipanggil berulang oleh cron.
+     *
+     * @return array{ok:bool,action:string,message:string,latest:?array,imported:?array,deployments:int,skipped:bool}
+     */
+    public static function syncLatest(?int $adminId = null): array
+    {
+        $lock = self::acquireSyncLock();
+        if ($lock === null) {
+            return [
+                'ok' => true,
+                'action' => 'skipped',
+                'message' => 'Sinkronisasi rilis lain sedang berjalan.',
+                'latest' => null,
+                'imported' => null,
+                'deployments' => 0,
+                'skipped' => true,
+            ];
+        }
+
+        try {
+            $source = self::check(true);
+            if (empty($source['ok'])) {
+                $message = (string) ($source['message'] ?? 'Sumber rilis resmi belum dapat diperiksa.');
+                self::writeSyncLog(['event' => 'check_failed', 'message' => $message]);
+                return [
+                    'ok' => false,
+                    'action' => 'check_failed',
+                    'message' => $message,
+                    'latest' => $source['latest'] ?? null,
+                    'imported' => null,
+                    'deployments' => 0,
+                    'skipped' => false,
+                ];
+            }
+
+            $latest = is_array($source['latest'] ?? null) ? $source['latest'] : null;
+            $imported = is_array($source['imported'] ?? null) ? $source['imported'] : null;
+            $action = 'up_to_date';
+            $deployments = 0;
+            $message = 'Rilis terbaru pada sumber resmi sudah diterbitkan.';
+
+            if ($latest !== null && !empty($source['available'])) {
+                $sha = strtolower((string) ($latest['sha'] ?? ''));
+                if (!preg_match('/^[0-9a-f]{40}$/', $sha)) {
+                    $message = 'Commit rilis dari sumber resmi tidak valid.';
+                    self::writeSyncLog(['event' => 'invalid_sha', 'sha' => $sha]);
+                    return [
+                        'ok' => false,
+                        'action' => 'invalid_sha',
+                        'message' => $message,
+                        'latest' => $latest,
+                        'imported' => null,
+                        'deployments' => 0,
+                        'skipped' => false,
+                    ];
+                }
+                try {
+                    $result = self::import($sha, $adminId);
+                    $imported = [
+                        'id' => (int) $result['release_id'],
+                        'version' => (string) $result['version'],
+                    ];
+                    $deployments = (int) ($result['deployments'] ?? 0);
+                    $action = !empty($result['already']) ? 'already' : 'imported';
+                    $message = $action === 'imported'
+                        ? 'Rilis v' . $result['version'] . ' diterbitkan otomatis.'
+                        : 'Rilis v' . $result['version'] . ' sudah diterbitkan.';
+                } catch (ClientReleaseException $e) {
+                    $message = $e->getMessage();
+                    self::writeSyncLog([
+                        'event' => 'import_failed',
+                        'sha' => $sha,
+                        'message' => $message,
+                    ]);
+                    return [
+                        'ok' => false,
+                        'action' => 'import_failed',
+                        'message' => $message,
+                        'latest' => $latest,
+                        'imported' => null,
+                        'deployments' => 0,
+                        'skipped' => false,
+                    ];
+                } catch (Throwable $e) {
+                    error_log('Client release auto sync failed: ' . $e->getMessage());
+                    $message = 'Rilis gagal diterbitkan otomatis. Periksa log server.';
+                    self::writeSyncLog([
+                        'event' => 'import_error',
+                        'sha' => $sha,
+                        'message' => $e->getMessage(),
+                    ]);
+                    return [
+                        'ok' => false,
+                        'action' => 'import_error',
+                        'message' => $message,
+                        'latest' => $latest,
+                        'imported' => null,
+                        'deployments' => 0,
+                        'skipped' => false,
+                    ];
+                }
+            }
+
+            if (is_array($imported) && !empty($imported['id']) && !empty($imported['version'])) {
+                // Instalasi aktif yang baru dibuat setelah rilis diterbitkan
+                // tetap harus mendapat deployment walaupun tidak ada commit baru.
+                $deployments += self::ensureDeploymentsForRelease(
+                    (int) $imported['id'],
+                    (string) $imported['version']
+                );
+            }
+
+            self::writeSyncLog([
+                'event' => $action,
+                'version' => $imported['version'] ?? ($latest['version'] ?? null),
+                'sha' => $latest['sha'] ?? null,
+                'deployments' => $deployments,
+            ]);
+
+            return [
+                'ok' => true,
+                'action' => $action,
+                'message' => $message,
+                'latest' => $latest,
+                'imported' => $imported,
+                'deployments' => $deployments,
+                'skipped' => false,
+            ];
+        } finally {
+            self::releaseSyncLock($lock);
+        }
+    }
+
+    /**
+     * Pastikan seluruh instalasi aktif memiliki baris deployment untuk rilis.
+     * Baris yang sudah ada tidak diduplikasi.
+     */
+    public static function ensureDeploymentsForRelease(int $releaseId, string $version): int
+    {
+        if ($releaseId <= 0 || $version === '') {
+            return 0;
+        }
+        return self::openForInstallations($releaseId, $version);
+    }
+
+    /**
+     * @return resource|null
+     */
+    private static function acquireSyncLock()
+    {
+        $path = self::privatePath(self::SYNC_LOCK_FILE);
+        $directory = dirname($path);
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return null;
+        }
+        $handle = @fopen($path, 'c+');
+        if ($handle === false) {
+            return null;
+        }
+        if (!@flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
+            return null;
+        }
+        ftruncate($handle, 0);
+        fwrite($handle, (string) getmypid());
+        fflush($handle);
+        return $handle;
+    }
+
+    /**
+     * @param resource $handle
+     */
+    private static function releaseSyncLock($handle): void
+    {
+        @flock($handle, LOCK_UN);
+        fclose($handle);
+    }
+
+    private static function writeSyncLog(array $entry): void
+    {
+        $directory = SBM_STORAGE . DIRECTORY_SEPARATOR . 'logs';
+        if (!is_dir($directory) && !@mkdir($directory, 0775, true) && !is_dir($directory)) {
+            return;
+        }
+        $line = json_encode(array_merge(['time' => date(DATE_ATOM)], $entry), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (is_string($line)) {
+            @file_put_contents(
+                $directory . DIRECTORY_SEPARATOR . self::SYNC_LOG_FILE,
+                $line . PHP_EOL,
+                FILE_APPEND | LOCK_EX
+            );
         }
     }
 

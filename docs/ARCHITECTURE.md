@@ -153,6 +153,9 @@ SIMAD-side module lives in `D:\laragon\www\simad\features`:
   compatibility, target packages, pinned version, and signature requirement. Both
   `latest` and `download` enforce the same rules; every download/install/failure is
   recorded in `simad_update_clients`.
+- `scripts/sync_release.php` is the cron entry point for automatic release sync:
+  `ClientReleaseService::syncLatest()` checks the official commit, imports/signs a new
+  release, and opens deployments for every active installation. See `docs/release-sync.md`.
 - SIMAD `features/update_client.php` verifies entitlement/policy, SHA-256, and Ed25519,
   backs up files and database, enables maintenance mode, runs staged migrations, copies
   only application files (never `config`, `uploads`, sessions, or customer data), runs a
