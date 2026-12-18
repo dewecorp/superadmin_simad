@@ -719,6 +719,8 @@
                 boxes().forEach((item) => { item.checked = master.checked; });
                 sync();
             });
+            // Sinkronkan status master tanpa mengubah centang fitur (dipakai guard internal).
+            master.addEventListener('feature-sync', sync);
             boxes().forEach((item) => item.addEventListener('change', sync));
             sync();
         });
@@ -734,7 +736,7 @@
                     if (!toggle.checked) box.checked = false;
                 });
                 form.querySelectorAll('[data-feature-select-all]').forEach((master) => {
-                    master.dispatchEvent(new Event('change'));
+                    master.dispatchEvent(new Event('feature-sync'));
                 });
             };
             toggle.addEventListener('change', sync);
