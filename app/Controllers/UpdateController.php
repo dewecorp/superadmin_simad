@@ -465,7 +465,16 @@ final class UpdateController extends Controller
             redirect('/updates/' . $id);
         }
         try {
-            $signature = SigningService::signFile($absolute, SigningService::RELEASE);
+            // Pastikan checksum DB mengikuti byte ZIP aktual sebelum tanda tangan ulang.
+            $checksum = hash_file('sha256', $absolute);
+            if (!is_string($checksum) || strlen($checksum) !== 64) {
+                throw new \RuntimeException('Checksum paket tidak dapat dihitung.');
+            }
+            Database::update('release_files', [
+                'checksum_sha256' => strtolower($checksum),
+                'file_size' => (int) (filesize($absolute) ?: 0),
+            ], 'id = ?', [(int) $file['id']]);
+            $signature = SigningService::sign($checksum, SigningService::RELEASE);
             $keyId = SigningService::keyId(SigningService::RELEASE);
         } catch (\Throwable $e) {
             flash('error', 'Penandatanganan Gagal', $e->getMessage());
