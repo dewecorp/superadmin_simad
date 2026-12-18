@@ -69,4 +69,10 @@ if ($needsInstall) {
     redirect('/login');
 }
 
+// Retensi riwayat: bersihkan log/heartbeat lama paling sering sekali per jam.
+// API tidak ikut dipangkas agar latensi validasi lisensi tetap stabil.
+if (!$needsInstall && !str_starts_with($request->path(), '/api/')) {
+    \App\Services\HistoryRetentionService::pruneIfDue();
+}
+
 $router->dispatch($request);
