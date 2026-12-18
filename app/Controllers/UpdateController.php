@@ -476,6 +476,9 @@ final class UpdateController extends Controller
             ], 'id = ?', [(int) $file['id']]);
             $signature = SigningService::sign($checksum, SigningService::RELEASE);
             $keyId = SigningService::keyId(SigningService::RELEASE);
+            if (!SigningService::verify($checksum, $signature, SigningService::RELEASE, $keyId)) {
+                throw new \RuntimeException('Signature hasil tanda tangan tidak dapat diverifikasi dengan public key aktif.');
+            }
         } catch (\Throwable $e) {
             flash('error', 'Penandatanganan Gagal', $e->getMessage());
             redirect('/updates/' . $id);
