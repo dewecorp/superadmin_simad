@@ -17,9 +17,18 @@ $bars = [
 ];
 $colorClass = $colors[$color ?? 'navy'] ?? $colors['navy'];
 $barClass = $bars[$color ?? 'navy'] ?? $bars['navy'];
+$cardTones = [
+    'navy' => 'bg-navy-50/80',
+    'green' => 'bg-emerald-50/70',
+    'amber' => 'bg-amber-50/70',
+    'rose' => 'bg-rose-50/70',
+    'sky' => 'bg-sky-50/70',
+    'violet' => 'bg-violet-50/70',
+];
+$cardTone = $cardTones[$color ?? 'navy'] ?? $cardTones['navy'];
 $tag = !empty($url) ? 'a' : 'div';
 ?>
-<<?= $tag ?> <?= !empty($url) ? 'href="' . e($url) . '"' : '' ?> class="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
+<<?= $tag ?> <?= !empty($url) ? 'href="' . e($url) . '"' : '' ?> class="group relative flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 <?= e($cardTone) ?> p-4 shadow-card transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg">
     <div class="flex items-start justify-between gap-3">
         <p class="text-[10px] font-semibold uppercase leading-4 tracking-[0.12em] text-slate-500"><?= e($label) ?></p>
         <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl <?= e($colorClass) ?>">

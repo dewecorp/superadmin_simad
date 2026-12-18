@@ -7,10 +7,10 @@
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['active'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Masa tenggang</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['grace'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Belum aktivasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['pending'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Kedaluwarsa</p><p class="mt-1.5 text-xl font-semibold text-rose-600"><?= (int) $counts['expired'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['active'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Masa tenggang</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['grace'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Belum aktivasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['pending'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-rose-50/70 p-4 shadow-card"><p class="text-[10px] font-medium uppercase tracking-wide text-slate-500">Kedaluwarsa</p><p class="mt-1.5 text-xl font-semibold text-rose-600"><?= (int) $counts['expired'] ?></p></div>
 </div>
 
 <form action="<?= e(url('/licenses')) ?>" method="get" class="mb-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-card">

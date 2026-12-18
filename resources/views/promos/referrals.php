@@ -7,9 +7,9 @@
 ]) ?>
 
 <div class="mb-4 grid grid-cols-3 gap-3">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Menunggu</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['pending'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terkonversi</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['converted'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Insentif tetap</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= money($counts['incentive']) ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Menunggu</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['pending'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terkonversi</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['converted'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Insentif tetap</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= money($counts['incentive']) ?></p></div>
 </div>
 
 <form action="<?= e(url('/referrals')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card sm:grid-cols-4">

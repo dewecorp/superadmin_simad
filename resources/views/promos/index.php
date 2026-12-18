@@ -7,10 +7,10 @@
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Promo aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['active'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total pemakaian</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['usage'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total diskon</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= money($counts['discount']) ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Referral</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['referrals'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Promo aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['active'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total pemakaian</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['usage'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total diskon</p><p class="mt-1.5 text-lg font-semibold text-slate-900"><?= money($counts['discount']) ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Referral</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['referrals'] ?></p></div>
 </div>
 
 <form action="<?= e(url('/promos')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card sm:grid-cols-4">

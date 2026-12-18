@@ -20,10 +20,10 @@
 </div>
 
 <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Madrasah</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= count($members) ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Lisensi aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= count(array_filter($licenses, static fn ($l) => in_array($l['status'], ['active','renewal_due','grace'], true))) ?></p><p class="text-[10px] text-slate-400"><?= count($licenses) ?> total</p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Pendapatan</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= money($revenue) ?></p><p class="text-[10px] text-slate-400">Terverifikasi</p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Piutang</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= money($receivables) ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Madrasah</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= count($members) ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Lisensi aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= count(array_filter($licenses, static fn ($l) => in_array($l['status'], ['active','renewal_due','grace'], true))) ?></p><p class="text-[10px] text-slate-400"><?= count($licenses) ?> total</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Pendapatan</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= money($revenue) ?></p><p class="text-[10px] text-slate-400">Terverifikasi</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Piutang</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= money($receivables) ?></p></div>
 </div>
 
 <div class="mt-5 grid gap-5 lg:grid-cols-2">

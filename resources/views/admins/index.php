@@ -17,10 +17,10 @@ $roleNames = static function (array $roles, array $selected): string {
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total akun</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['total'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['active'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Tidak aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-500"><?= (int) $counts['inactive'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Peran tersedia</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['roles'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total akun</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['total'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['active'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-slate-100/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Tidak aktif</p><p class="mt-1.5 text-xl font-semibold text-slate-500"><?= (int) $counts['inactive'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Peran tersedia</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['roles'] ?></p></div>
 </div>
 
 <form action="<?= e(url('/admins')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card sm:grid-cols-4">

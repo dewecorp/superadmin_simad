@@ -11,10 +11,10 @@ $canSync = Auth::can('catalog.sync');
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total fitur</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $stats['all'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Belum ditetapkan</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $stats['unassigned'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Dijual (aktif)</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $stats['active'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Nonaktif</p><p class="mt-1.5 text-xl font-semibold text-slate-500"><?= (int) $stats['inactive'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total fitur</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $stats['all'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Belum ditetapkan</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $stats['unassigned'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Dijual (aktif)</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $stats['active'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-slate-100/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Nonaktif</p><p class="mt-1.5 text-xl font-semibold text-slate-500"><?= (int) $stats['inactive'] ?></p></div>
 </div>
 
 <div class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs text-emerald-800">

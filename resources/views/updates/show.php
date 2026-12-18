@@ -68,7 +68,7 @@ $deploymentStatuses = ['pending', 'downloading', 'installed', 'failed', 'rolled_
         <?php if (empty($deployments)): ?>
             <p class="px-5 py-6 text-center text-xs text-slate-400">Belum ada target distribusi.</p>
         <?php else: ?>
-        <div class="divide-y divide-slate-50">
+        <div class="max-h-96 divide-y divide-slate-50 overflow-y-auto">
             <?php foreach ($deployments as $deployment): ?>
             <div class="px-5 py-3.5 text-xs">
                 <div class="flex items-start justify-between gap-3">

@@ -22,10 +22,10 @@ if ($canManage) {
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terpublikasi</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['published'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Draf</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['draft'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Target distribusi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['deployments'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Distribusi gagal</p><p class="mt-1.5 text-xl font-semibold text-rose-600"><?= (int) $counts['failed'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terpublikasi</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['published'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Draf</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['draft'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Target distribusi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['deployments'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-rose-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Distribusi gagal</p><p class="mt-1.5 text-xl font-semibold text-rose-600"><?= (int) $counts['failed'] ?></p></div>
 </div>
 
 <section class="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

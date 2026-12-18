@@ -21,10 +21,10 @@ $updateStatusLabels = [
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total instalasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['total'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terlihat 48 jam</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['online'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Monitoring disetujui</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['consent'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Tanpa persetujuan</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['no_consent'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total instalasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['total'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terlihat 48 jam</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $counts['online'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Monitoring disetujui</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $counts['consent'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Tanpa persetujuan</p><p class="mt-1.5 text-xl font-semibold text-amber-600"><?= (int) $counts['no_consent'] ?></p></div>
 </div>
 
 <form action="<?= e(url('/monitoring')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card md:grid-cols-12">

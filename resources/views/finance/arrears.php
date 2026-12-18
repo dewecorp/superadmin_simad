@@ -6,9 +6,9 @@
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-5">
-    <div class="col-span-2 rounded-2xl border border-slate-200 bg-white p-4 shadow-card lg:col-span-1"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total tunggakan</p><p class="mt-1.5 text-lg font-semibold text-rose-600"><?= money($total) ?></p><p class="text-[10px] text-slate-400"><?= count($rows) ?> invoice</p></div>
+    <div class="col-span-2 rounded-2xl border border-slate-200 bg-rose-50/70 p-4 shadow-card lg:col-span-1"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total tunggakan</p><p class="mt-1.5 text-lg font-semibold text-rose-600"><?= money($total) ?></p><p class="text-[10px] text-slate-400"><?= count($rows) ?> invoice</p></div>
     <?php foreach ($buckets as $label => $value): ?>
-        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500"><?= e($label) ?> hari</p><p class="mt-1.5 text-sm font-semibold <?= $value > 0 ? 'text-slate-800' : 'text-slate-400' ?>"><?= money($value) ?></p></div>
+        <div class="rounded-2xl border border-slate-200 bg-amber-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500"><?= e($label) ?> hari</p><p class="mt-1.5 text-sm font-semibold <?= $value > 0 ? 'text-slate-800' : 'text-slate-400' ?>"><?= money($value) ?></p></div>
     <?php endforeach; ?>
 </div>
 

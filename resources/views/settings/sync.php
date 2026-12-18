@@ -16,10 +16,10 @@ $currentVersion = (int) $config['version'];
 ]) ?>
 
 <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total instalasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $stats['total'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $stats['active'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terhubung API</p><p class="mt-1.5 text-xl font-semibold text-sky-600"><?= (int) $stats['connected'] ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Sinkron 24 jam</p><p class="mt-1.5 text-xl font-semibold text-navy-900"><?= (int) $stats['synced_24h'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Total instalasi</p><p class="mt-1.5 text-xl font-semibold text-slate-900"><?= (int) $stats['total'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-emerald-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Aktif</p><p class="mt-1.5 text-xl font-semibold text-emerald-600"><?= (int) $stats['active'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terhubung API</p><p class="mt-1.5 text-xl font-semibold text-sky-600"><?= (int) $stats['connected'] ?></p></div>
+    <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Sinkron 24 jam</p><p class="mt-1.5 text-xl font-semibold text-navy-900"><?= (int) $stats['synced_24h'] ?></p></div>
 </div>
 
 <div class="mb-4 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 text-xs text-emerald-800">
