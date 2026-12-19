@@ -9,6 +9,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Services\LicenseService;
+use App\Services\SimadProfileService;
 use App\Services\UpdateService;
 
 final class MonitoringController extends Controller
@@ -76,7 +77,7 @@ final class MonitoringController extends Controller
             [(int) $id]
         );
         if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
-        $institution = Database::fetch('SELECT * FROM institutions WHERE customer_id = ? AND deleted_at IS NULL', [(int) $installation['customer_id']]);
+        $simadProfile = SimadProfileService::profile();
         $licenses = Database::fetchAll('SELECT l.*, p.name AS package_name FROM licenses l JOIN packages p ON p.id = l.package_id WHERE l.installation_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [(int) $id]);
         $heartbeats = Database::fetchAll('SELECT * FROM installation_heartbeats WHERE installation_id = ? ORDER BY received_at DESC LIMIT 100', [(int) $id]);
         $lastHeartbeat = $heartbeats[0] ?? null;
@@ -108,7 +109,7 @@ final class MonitoringController extends Controller
         $this->view('monitoring/show', [
             'title' => $installation['name'],
             'installation' => $installation,
-            'institution' => $institution,
+            'simadProfile' => $simadProfile,
             'licenses' => $licenses,
             'heartbeats' => $heartbeats,
             'lastHeartbeat' => $lastHeartbeat,

@@ -8,6 +8,7 @@ use App\Core\Controller;
 use App\Core\Database;
 use App\Core\Validator;
 use App\Services\SequenceService;
+use App\Services\SimadProfileService;
 
 final class CustomerController extends Controller
 {
@@ -186,6 +187,7 @@ final class CustomerController extends Controller
         $customerId = (int) $customer['id'];
         $foundation = Database::fetch('SELECT * FROM foundations WHERE customer_id = ? AND deleted_at IS NULL', [$customerId]);
         $institution = Database::fetch('SELECT * FROM institutions WHERE customer_id = ? AND deleted_at IS NULL', [$customerId]);
+        $simadProfile = SimadProfileService::profile();
         $foundationMembers = [];
         if ($foundation) {
             $foundationMembers = Database::fetchAll(
@@ -210,6 +212,7 @@ final class CustomerController extends Controller
             'foundation' => $foundation,
             'institution' => $institution,
             'foundationMembers' => $foundationMembers,
+            'simadProfile' => $simadProfile,
             'licenses' => $licenses,
             'subscriptions' => $subscriptions,
             'invoices' => $invoices,

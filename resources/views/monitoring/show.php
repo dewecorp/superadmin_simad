@@ -138,23 +138,17 @@ $canManage = Auth::can('monitoring.manage');
     <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
             <h2 class="text-sm font-semibold text-slate-900">Profil Madrasah</h2>
-            <p class="mt-1 text-[11px] text-slate-400">Identitas utama dari profil madrasah.</p>
+            <p class="mt-1 text-[11px] text-slate-400">Identitas utama dari profil SIMAD.</p>
         </div>
-        <?php if ($institution): ?>
-        <a href="<?= e(url('/customers/' . $installation['customer_id'])) ?>" class="text-[11px] font-medium text-navy-700 hover:underline">Lihat profil</a>
-        <?php endif; ?>
     </div>
-    <?php if (!$institution): ?>
-        <p class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Profil madrasah belum tersedia untuk pelanggan ini.</p>
+    <?php if (!$simadProfile): ?>
+        <p class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Profil SIMAD belum tersedia.</p>
     <?php else: ?>
-    <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Nama Madrasah</dt><dd class="mt-1 font-medium text-slate-800"><?= e($institution['name']) ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">NPSN</dt><dd class="mt-1 text-slate-700"><?= e($institution['npsn'] ?: '—') ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Jenjang</dt><dd class="mt-1 text-slate-700"><?= e($institution['level'] ?: '—') ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Kepala Madrasah</dt><dd class="mt-1 text-slate-700"><?= e($institution['head_name'] ?: '—') ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">WhatsApp</dt><dd class="mt-1 text-slate-700"><?= e($institution['phone'] ?: '—') ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Email</dt><dd class="mt-1 truncate text-slate-700"><?= e($institution['email'] ?: '—') ?></dd></div>
-        <div class="rounded-xl bg-sky-50/60 p-3 sm:col-span-2 lg:col-span-4"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Alamat</dt><dd class="mt-1 text-slate-700"><?= nl2br(e($institution['address'] ?: '—')) ?></dd></div>
+    <dl class="mt-4 space-y-3 text-xs">
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Nama Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['nama_madrasah'] ?: '—') ?></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Kepala Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['kepala_madrasah'] ?: '—') ?></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Alamat</dt><dd class="max-w-[60%] text-right"><?= nl2br(e($simadProfile['alamat'] ?: '—')) ?></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Email</dt><dd class="truncate text-right"><?= e($simadProfile['email_madrasah'] ?: '—') ?></dd></div>
     </dl>
     <?php endif; ?>
 </section>

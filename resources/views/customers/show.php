@@ -199,6 +199,7 @@ $autoModal = ($canUpdate && ($_GET['edit'] ?? '') === '1') ? 'modal-edit-custome
         'isEdit' => true,
         'action' => url('/customers/' . $customer['id'] . '/update'),
         'formId' => 'customer-form-edit',
+        'simadProfile' => $simadProfile ?? null,
     ]),
     'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="customer-form-edit" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan perubahan</button>',
 ]) ?>
