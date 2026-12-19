@@ -134,6 +134,31 @@ $canManage = Auth::can('monitoring.manage');
     <?php endif; ?>
 </section>
 
+<section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="text-sm font-semibold text-slate-900">Profil Madrasah</h2>
+            <p class="mt-1 text-[11px] text-slate-400">Identitas utama dari profil madrasah.</p>
+        </div>
+        <?php if ($institution): ?>
+        <a href="<?= e(url('/customers/' . $installation['customer_id'])) ?>" class="text-[11px] font-medium text-navy-700 hover:underline">Lihat profil</a>
+        <?php endif; ?>
+    </div>
+    <?php if (!$institution): ?>
+        <p class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Profil madrasah belum tersedia untuk pelanggan ini.</p>
+    <?php else: ?>
+    <dl class="mt-4 grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Nama Madrasah</dt><dd class="mt-1 font-medium text-slate-800"><?= e($institution['name']) ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">NPSN</dt><dd class="mt-1 text-slate-700"><?= e($institution['npsn'] ?: '—') ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Jenjang</dt><dd class="mt-1 text-slate-700"><?= e($institution['level'] ?: '—') ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Kepala Madrasah</dt><dd class="mt-1 text-slate-700"><?= e($institution['head_name'] ?: '—') ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">WhatsApp</dt><dd class="mt-1 text-slate-700"><?= e($institution['phone'] ?: '—') ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Email</dt><dd class="mt-1 truncate text-slate-700"><?= e($institution['email'] ?: '—') ?></dd></div>
+        <div class="rounded-xl bg-sky-50/60 p-3 sm:col-span-2 lg:col-span-4"><dt class="text-[10px] uppercase tracking-wide text-slate-500">Alamat</dt><dd class="mt-1 text-slate-700"><?= nl2br(e($institution['address'] ?: '—')) ?></dd></div>
+    </dl>
+    <?php endif; ?>
+</section>
+
 <div class="mt-5 grid gap-5 lg:grid-cols-3">
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
         <h2 class="text-sm font-semibold text-slate-900">Instalasi</h2>
