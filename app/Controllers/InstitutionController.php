@@ -25,7 +25,7 @@ final class InstitutionController extends Controller
         $whereSql = implode(' AND ', $where);
         $total = (int) Database::value("SELECT COUNT(*) FROM institutions i JOIN customers c ON c.id = i.customer_id WHERE {$whereSql}", $params);
         $meta = $this->paginate($total, $page, 15);
-        $rows = Database::fetchAll("SELECT i.*, c.customer_number, c.status AS customer_status, f.name AS foundation_name FROM institutions i JOIN customers c ON c.id = i.customer_id LEFT JOIN foundations f ON f.id = i.foundation_id WHERE {$whereSql} ORDER BY i.name LIMIT {$meta['per_page']} OFFSET {$meta['offset']}", $params);
+        $rows = Database::fetchAll("SELECT i.*, COALESCE(i.npsn, c.npsn) AS npsn, c.customer_number, c.status AS customer_status, f.name AS foundation_name FROM institutions i JOIN customers c ON c.id = i.customer_id LEFT JOIN foundations f ON f.id = i.foundation_id WHERE {$whereSql} ORDER BY i.name LIMIT {$meta['per_page']} OFFSET {$meta['offset']}", $params);
         $foundations = Database::fetchAll('SELECT id, name FROM foundations WHERE deleted_at IS NULL ORDER BY name');
         $this->view('institutions/index', ['title' => 'Data Madrasah', 'institutions' => $rows, 'foundations' => $foundations, 'meta' => $meta, 'q' => $q, 'foundationFilter' => $foundationId, 'breadcrumbs' => [['label' => 'Madrasah']]]);
     }
