@@ -149,7 +149,7 @@ final class LicenseApiController extends Controller
             $name = trim((string) ($profile['name'] ?? ''));
             $profileFields = [
                 'name' => $name !== '' ? mb_substr($name, 0, 191) : null,
-                'npsn' => $this->profileString($profile, 'npsn', 30),
+                'npsn' => $this->profileStringAny($profile, ['npsn', 'npsn_madrasah', 'nomor_npsn'], 30),
                 'level' => $this->profileString($profile, 'level', 20),
                 'head_name' => $this->profileString($profile, 'head_name', 150),
                 'email' => $this->profileString($profile, 'email', 191),
@@ -159,7 +159,24 @@ final class LicenseApiController extends Controller
             $customerFields = array_filter($profileFields, static fn ($value) => $value !== null);
             if ($customerFields !== []) {
                 Database::update('customers', $customerFields, 'id = ?', [(int) $installation['customer_id']]);
-                Database::update('institutions', $customerFields, 'customer_id = ?', [(int) $installation['customer_id']]);
+
+                // Satu madrasah boleh memiliki beberapa instalasi/client. NPSN sama
+                // bukan error; jangan biarkan UNIQUE institutions.npsn mematikan heartbeat.
+                $institutionFields = $customerFields;
+                $npsn = $institutionFields['npsn'] ?? null;
+                if ($npsn !== null) {
+                    $owner = Database::fetch(
+                        'SELECT customer_id FROM institutions WHERE npsn = ? AND deleted_at IS NULL AND customer_id <> ? LIMIT 1',
+                        [$npsn, (int) $installation['customer_id']]
+                    );
+                    if ($owner) {
+                        unset($institutionFields['npsn']);
+                        error_log('Institution profile NPSN shared by customer ' . (int) $owner['customer_id'] . ' and customer ' . (int) $installation['customer_id'] . '; heartbeat preserved.');
+                    }
+                }
+                if ($institutionFields !== []) {
+                    Database::update('institutions', $institutionFields, 'customer_id = ?', [(int) $installation['customer_id']]);
+                }
             }
         }
         $payload = [
@@ -674,6 +691,15 @@ final class LicenseApiController extends Controller
     {
         $value = trim((string) ($profile[$key] ?? ''));
         return $value === '' ? null : mb_substr($value, 0, $max);
+    }
+
+    private function profileStringAny(array $profile, array $keys, int $max): ?string
+    {
+        foreach ($keys as $key) {
+            $value = $this->profileString($profile, $key, $max);
+            if ($value !== null) return $value;
+        }
+        return null;
     }
 
     private function nullableString(string $key, int $max): ?string
