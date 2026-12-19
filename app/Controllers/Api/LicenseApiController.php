@@ -145,6 +145,10 @@ final class LicenseApiController extends Controller
         $license = $auth['license'];
         $now = date('Y-m-d H:i:s');
         $profile = $this->request->input('institution_profile', null);
+        if (is_string($profile)) {
+            $decodedProfile = json_decode($profile, true);
+            $profile = is_array($decodedProfile) ? $decodedProfile : null;
+        }
         if (is_array($profile)) {
             $name = trim((string) ($profile['name'] ?? ''));
             $profileFields = [
