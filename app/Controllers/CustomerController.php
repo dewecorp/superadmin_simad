@@ -57,7 +57,7 @@ final class CustomerController extends Controller
         $total = (int) Database::value("SELECT COUNT(*) FROM customers c {$join} WHERE {$whereSql}", $params);
         $meta = $this->paginate($total, $page, $perPage);
         $rows = Database::fetchAll(
-            "SELECT c.*, i.level, i.npsn, i.foundation_id, f.name AS foundation_name
+            "SELECT c.*, i.level, COALESCE(c.npsn, i.npsn) AS npsn, i.foundation_id, f.name AS foundation_name
              FROM customers c {$join} WHERE {$whereSql}
              ORDER BY c.created_at DESC LIMIT {$meta['per_page']} OFFSET {$meta['offset']}",
             $params
