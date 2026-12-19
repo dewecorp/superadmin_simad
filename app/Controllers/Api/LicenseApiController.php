@@ -144,6 +144,24 @@ final class LicenseApiController extends Controller
         $installation = $auth['installation'];
         $license = $auth['license'];
         $now = date('Y-m-d H:i:s');
+        $profile = $this->request->input('institution_profile', null);
+        if (is_array($profile)) {
+            $name = trim((string) ($profile['name'] ?? ''));
+            $profileFields = [
+                'name' => $name !== '' ? mb_substr($name, 0, 191) : null,
+                'npsn' => $this->profileString($profile, 'npsn', 30),
+                'level' => $this->profileString($profile, 'level', 20),
+                'head_name' => $this->profileString($profile, 'head_name', 150),
+                'email' => $this->profileString($profile, 'email', 191),
+                'address' => $this->profileString($profile, 'address', 5000),
+                'updated_at' => $now,
+            ];
+            $customerFields = array_filter($profileFields, static fn ($value) => $value !== null);
+            if ($customerFields !== []) {
+                Database::update('customers', $customerFields, 'id = ?', [(int) $installation['customer_id']]);
+                Database::update('institutions', $customerFields, 'customer_id = ?', [(int) $installation['customer_id']]);
+            }
+        }
         $payload = [
             'app_version' => $this->nullableString('app_version', 30),
             'php_version' => $this->nullableString('php_version', 30),
@@ -650,6 +668,12 @@ final class LicenseApiController extends Controller
                 ],
             ],
         ], $auth['secret']);
+    }
+
+    private function profileString(array $profile, string $key, int $max): ?string
+    {
+        $value = trim((string) ($profile[$key] ?? ''));
+        return $value === '' ? null : mb_substr($value, 0, $max);
     }
 
     private function nullableString(string $key, int $max): ?string

@@ -8,6 +8,7 @@ use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
 use App\Services\SequenceService;
+use App\Services\SimadProfileService;
 
 final class InstitutionController extends Controller
 {
@@ -19,34 +20,14 @@ final class InstitutionController extends Controller
         $page = max(1, (int) $this->request->query('page', 1));
         $where = ['i.deleted_at IS NULL', 'c.deleted_at IS NULL'];
         $params = [];
-        if ($q !== '') {
-            $where[] = '(i.name LIKE ? OR i.npsn LIKE ? OR c.customer_number LIKE ?)';
-            $like = '%' . $q . '%';
-            array_push($params, $like, $like, $like);
-        }
-        if ($foundationId > 0) {
-            $where[] = 'i.foundation_id = ?';
-            $params[] = $foundationId;
-        }
+        if ($q !== '') { $where[] = '(i.name LIKE ? OR i.npsn LIKE ? OR c.customer_number LIKE ?)'; $like = '%' . $q . '%'; array_push($params, $like, $like, $like); }
+        if ($foundationId > 0) { $where[] = 'i.foundation_id = ?'; $params[] = $foundationId; }
         $whereSql = implode(' AND ', $where);
         $total = (int) Database::value("SELECT COUNT(*) FROM institutions i JOIN customers c ON c.id = i.customer_id WHERE {$whereSql}", $params);
         $meta = $this->paginate($total, $page, 15);
-        $rows = Database::fetchAll(
-            "SELECT i.*, c.customer_number, c.status AS customer_status, f.name AS foundation_name
-             FROM institutions i JOIN customers c ON c.id = i.customer_id LEFT JOIN foundations f ON f.id = i.foundation_id
-             WHERE {$whereSql} ORDER BY i.name LIMIT {$meta['per_page']} OFFSET {$meta['offset']}",
-            $params
-        );
+        $rows = Database::fetchAll("SELECT i.*, c.customer_number, c.status AS customer_status, f.name AS foundation_name FROM institutions i JOIN customers c ON c.id = i.customer_id LEFT JOIN foundations f ON f.id = i.foundation_id WHERE {$whereSql} ORDER BY i.name LIMIT {$meta['per_page']} OFFSET {$meta['offset']}", $params);
         $foundations = Database::fetchAll('SELECT id, name FROM foundations WHERE deleted_at IS NULL ORDER BY name');
-        $this->view('institutions/index', [
-            'title' => 'Data Madrasah',
-            'institutions' => $rows,
-            'foundations' => $foundations,
-            'meta' => $meta,
-            'q' => $q,
-            'foundationFilter' => $foundationId,
-            'breadcrumbs' => [['label' => 'Madrasah']],
-        ]);
+        $this->view('institutions/index', ['title' => 'Data Madrasah', 'institutions' => $rows, 'foundations' => $foundations, 'meta' => $meta, 'q' => $q, 'foundationFilter' => $foundationId, 'breadcrumbs' => [['label' => 'Madrasah']]]);
     }
 
     public function store(): void

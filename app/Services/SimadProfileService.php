@@ -11,11 +11,7 @@ final class SimadProfileService
 {
     public static function profile(): ?array
     {
-        $host = (string) env('SIMAD_DB_HOST', '127.0.0.1');
-        $port = (int) env('SIMAD_DB_PORT', 3306);
-        $database = (string) env('SIMAD_DB_DATABASE', 'db_absensi');
-        $username = (string) env('SIMAD_DB_USERNAME', 'root');
-        $password = (string) env('SIMAD_DB_PASSWORD', '');
+        [$host, $port, $database, $username, $password] = self::resolveConnection();
 
         $dsn = sprintf('mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4', $host, $port, $database);
         try {
@@ -29,5 +25,28 @@ final class SimadProfileService
         } catch (PDOException $e) {
             return null;
         }
+    }
+
+    private static function resolveConnection(): array
+    {
+        $host = (string) (getenv('SIMAD_DB_HOST') ?: ($_SERVER['HTTP_HOST'] ?? '127.0.0.1'));
+        $isCli = (php_sapi_name() === 'cli');
+        $isLocalHost = in_array($host, ['localhost', '127.0.0.1'], true) || str_contains($host, '.test') || str_contains($host, '.local');
+
+        if ($isCli || $isLocalHost) {
+            $host = (string) (getenv('SIMAD_DB_HOST') ?: '127.0.0.1');
+            $database = (string) (getenv('SIMAD_DB_DATABASE') ?: 'db_absensi');
+            $username = (string) (getenv('SIMAD_DB_USERNAME') ?: 'root');
+            $password = (string) (getenv('SIMAD_DB_PASSWORD') ?: '');
+        } else {
+            $host = (string) (getenv('SIMAD_DB_HOST') ?: (getenv('DB_HOST') ?: 'localhost'));
+            $database = (string) (getenv('SIMAD_DB_DATABASE') ?: 'kvzveyrg_simad');
+            $username = (string) (getenv('SIMAD_DB_USERNAME') ?: 'kvzveyrg_simad');
+            $password = (string) (getenv('SIMAD_DB_PASSWORD') ?: 'sultanfattah26');
+        }
+
+        $port = (int) (getenv('SIMAD_DB_PORT') ?: 3306);
+
+        return [$host, $port, $database, $username, $password];
     }
 }
