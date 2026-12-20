@@ -145,8 +145,9 @@ $canManage = Auth::can('monitoring.manage');
         <p class="mt-4 rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Profil SIMAD belum tersedia.</p>
     <?php else: ?>
     <dl class="mt-4 space-y-3 text-xs">
-        <div class="flex justify-between gap-3"><dt class="text-slate-400">Nama Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['nama_madrasah'] ?: '—') ?></dd></div>
-        <div class="flex justify-between gap-3"><dt class="text-slate-400">Kepala Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['kepala_madrasah'] ?: '—') ?></dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Nama Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['nama_madrasah'] ?: '-') ?></dd></div>
+        <?php if (!empty($simadProfile['npsn'])): ?><div class="flex justify-between gap-3"><dt class="text-slate-400">NPSN</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['npsn']) ?></dd></div><?php endif; ?>
+        <div class="flex justify-between gap-3"><dt class="text-slate-400">Kepala Madrasah</dt><dd class="text-right font-medium text-slate-700"><?= e($simadProfile['kepala_madrasah'] ?: '-') ?></dd></div>
         <div class="flex justify-between gap-3"><dt class="text-slate-400">Alamat</dt><dd class="max-w-[60%] text-right"><?= nl2br(e($simadProfile['alamat'] ?: '—')) ?></dd></div>
         <div class="flex justify-between gap-3"><dt class="text-slate-400">Email</dt><dd class="truncate text-right"><?= e($simadProfile['email_madrasah'] ?: '—') ?></dd></div>
     </dl>

@@ -77,7 +77,7 @@ final class MonitoringController extends Controller
             [(int) $id]
         );
         if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
-        $simadProfile = SimadProfileService::profile();
+        $simadProfile = SimadProfileService::forCustomer((int) $installation['customer_id']);
         $licenses = Database::fetchAll('SELECT l.*, p.name AS package_name FROM licenses l JOIN packages p ON p.id = l.package_id WHERE l.installation_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [(int) $id]);
         $heartbeats = Database::fetchAll('SELECT * FROM installation_heartbeats WHERE installation_id = ? ORDER BY received_at DESC LIMIT 100', [(int) $id]);
         $lastHeartbeat = $heartbeats[0] ?? null;

@@ -4,11 +4,57 @@ declare(strict_types=1);
 
 namespace App\Services;
 
+use App\Core\Database;
 use PDO;
 use PDOException;
 
 final class SimadProfileService
 {
+    /**
+     * Profil madrasah hasil sinkronisasi heartbeat untuk satu pelanggan.
+     * Data tersimpan di Superadmin, jadi tetap tampil walau DB SIMAD hosting
+     * tidak bisa diakses langsung dari server ini.
+     */
+    public static function forCustomer(int $customerId): ?array
+    {
+        $row = Database::fetch(
+            'SELECT i.*, c.name AS customer_name, c.npsn AS customer_npsn, c.head_name AS customer_head_name,
+                    c.email AS customer_email, c.address AS customer_address
+             FROM institutions i
+             JOIN customers c ON c.id = i.customer_id
+             WHERE i.customer_id = ? AND i.deleted_at IS NULL
+             LIMIT 1',
+            [$customerId]
+        );
+
+        if ($row) {
+            $profile = [
+                'nama_madrasah' => self::firstFilled($row['name'] ?? null, $row['customer_name'] ?? null),
+                'npsn' => self::firstFilled($row['npsn'] ?? null, $row['customer_npsn'] ?? null),
+                'kepala_madrasah' => self::firstFilled($row['head_name'] ?? null, $row['customer_head_name'] ?? null),
+                'alamat' => self::firstFilled($row['address'] ?? null, $row['customer_address'] ?? null),
+                'email_madrasah' => self::firstFilled($row['email'] ?? null, $row['customer_email'] ?? null),
+            ];
+            if (array_filter($profile, static fn ($value) => $value !== null && $value !== '') !== []) {
+                return $profile;
+            }
+        }
+
+        // Cadangan untuk data lama yang belum pernah sinkron profil.
+        return self::profile();
+    }
+
+    private static function firstFilled(?string $primary, ?string $fallback): ?string
+    {
+        $primary = trim((string) $primary);
+        if ($primary !== '') {
+            return $primary;
+        }
+        $fallback = trim((string) $fallback);
+
+        return $fallback !== '' ? $fallback : null;
+    }
+
     public static function profile(): ?array
     {
         [$host, $port, $database, $username, $password] = self::resolveConnection();
