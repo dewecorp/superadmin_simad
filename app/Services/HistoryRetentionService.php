@@ -15,14 +15,26 @@ use Throwable;
  * dihapus permanen agar database tidak menumpuk.
  *
  * Rilis, lisensi, invoice, dan data pelanggan TIDAK ikut dihapus di sini.
+ *
+ * installation_heartbeats, simad_update_clients, dan update_deployments memakai retensi 2x24 jam.
  */
 final class HistoryRetentionService
 {
     /** Batas retensi default dalam jam. */
     public const DEFAULT_HOURS = 24;
 
+    /** Retensi khusus tabel heartbeat metadata dan peristiwa update (2x24 jam). */
+    public const LONG_RETENTION_HOURS = 48;
+
     /** Jeda minimal antar-pembersihan oportunistik (menit). */
     public const MIN_INTERVAL_MINUTES = 60;
+
+    /** Tabel dengan retensi ganda (2x24 jam). */
+    private const LONG_RETENTION_TABLES = [
+        'installation_heartbeats',
+        'simad_update_clients',
+        'update_deployments',
+    ];
 
     private const STAMP_FILE = 'history_prune.json';
 
@@ -38,7 +50,19 @@ final class HistoryRetentionService
             'feature_sync_logs' => 'received_at',
             'installation_heartbeats' => 'received_at',
             'login_attempts' => 'attempted_at',
+            'simad_update_clients' => 'created_at',
+            'update_deployments' => 'updated_at',
         ];
+    }
+
+    /** Durasi retensi khusus tabel (jam). */
+    private static function hoursFor(string $table): int
+    {
+        if (in_array($table, self::LONG_RETENTION_TABLES, true)) {
+            return self::LONG_RETENTION_HOURS;
+        }
+
+        return self::retentionHours();
     }
 
     public static function retentionHours(): int
@@ -72,10 +96,11 @@ final class HistoryRetentionService
                 $deleted[$table] = 0;
                 continue;
             }
+            $tableCutoff = date('Y-m-d H:i:s', time() - (self::hoursFor($table) * 3600));
             $deleted[$table] = Database::delete(
                 $table,
                 '`' . str_replace('`', '', $column) . '` < ?',
-                [$cutoff]
+                [$tableCutoff]
             );
         }
         return [

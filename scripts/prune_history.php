@@ -3,7 +3,8 @@
  * Hapus data riwayat/log Superadmin yang melewati batas retensi.
  *
  * Default: 24 jam. Ubah lewat setting `history_retention_hours` bila perlu.
- * Tabel: audit_logs, feature_sync_logs, installation_heartbeats, login_attempts.
+ * Tabel: audit_logs, feature_sync_logs, installation_heartbeats, login_attempts, simad_update_clients, update_deployments.
+ * installation_heartbeats, simad_update_clients, dan update_deployments memakai 48 jam (2x24).
  *
  * Contoh cron harian (03:10):
  *   10 3 * * * /usr/bin/php /path/superadmin/scripts/prune_history.php >> /path/superadmin/storage/logs/history-prune.log 2>&1

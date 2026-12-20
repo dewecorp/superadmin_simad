@@ -89,7 +89,10 @@ final class MonitoringController extends Controller
             }
         }
         $updateResolution = UpdateService::resolve($installation, $activeLicense);
-        $deployments = Database::fetchAll('SELECT ud.*, r.version FROM update_deployments ud JOIN software_releases r ON r.id = ud.release_id WHERE ud.installation_id = ? ORDER BY ud.created_at DESC LIMIT 20', [(int) $id]);
+        $deployments = Database::fetchAll(
+            'SELECT ud.*, r.version FROM update_deployments ud JOIN software_releases r ON r.id = ud.release_id WHERE ud.installation_id = ? AND ud.status = \'installed\' ORDER BY ud.updated_at DESC LIMIT 20',
+            [(int) $id]
+        );
         $policyHistories = Database::fetchAll(
             'SELECT h.*, a.name AS admin_name FROM installation_update_policy_histories h
              LEFT JOIN admins a ON a.id = h.admin_id
