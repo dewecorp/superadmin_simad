@@ -27,9 +27,9 @@
             </div>
             <div class="mt-4">
                 <?php if ($isPerpetual): ?>
-                    <?php if ((float) $package['perpetual_price'] > 0): ?>
-                        <p class="text-2xl font-semibold tracking-tight text-slate-900"><?= money($package['perpetual_price']) ?><span class="text-xs font-normal text-slate-400"> sekali bayar / lifetime</span></p>
-                        <?php if ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['perpetual_price']): ?><p class="text-[11px] text-emerald-700">Promo <?= money($package['promo_price']) ?></p><?php endif; ?>
+                    <?php if ((float) $package['regular_price'] > 0): ?>
+                        <p class="text-2xl font-semibold tracking-tight text-slate-900"><?= money($package['regular_price']) ?><span class="text-xs font-normal text-slate-400"> sekali bayar / lifetime</span></p>
+                        <?php if ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']): ?><p class="text-[11px] text-emerald-700">Promo <?= money($package['promo_price']) ?></p><?php endif; ?>
                     <?php else: ?>
                         <p class="rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800">Harga jual putus belum diatur</p>
                     <?php endif; ?>
@@ -39,6 +39,7 @@
                 <?php else: ?>
                     <p class="rounded-lg bg-amber-50 px-2.5 py-2 text-xs font-medium text-amber-800">Harga belum diatur</p>
                 <?php endif; ?>
+                <?php if ((float) ($package['update_upgrade_price'] ?? 0) > 0): ?><p class="mt-1 text-[10px] text-slate-400">Harga per tahun <?= money($package['update_upgrade_price']) ?></p><?php endif; ?>
             </div>
             <div class="mt-3 grid grid-cols-3 gap-1.5 text-center text-[10px] text-slate-500">
                 <div class="rounded-lg bg-slate-50 p-2"><p class="font-semibold text-slate-800"><?= $package['institution_limit'] ? (int) $package['institution_limit'] : '∞' ?></p>Lembaga</div>

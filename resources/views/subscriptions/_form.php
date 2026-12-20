@@ -20,7 +20,7 @@ $licenses = $licenses ?? [];
                 <option value="">Pilih paket</option>
                 <?php foreach ($packages as $package): ?>
                     <?php $isPerpetual = ($package['sale_model'] ?? 'subscription') === 'perpetual'; ?>
-                    <option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= $isPerpetual ? 'Jual putus ' . money($package['perpetual_price']) : ((int) $package['duration_days'] . ' hari · ' . money($package['regular_price'])) ?></option>
+                    <option value="<?= (int) $package['id'] ?>" <?= selected(old('package_id'), $package['id']) ?>><?= e($package['name']) ?> — <?= $isPerpetual ? 'Jual putus ' . money($package['regular_price']) : ((int) $package['duration_days'] . ' hari · ' . money($package['regular_price'])) ?></option>
                 <?php endforeach; ?>
             </select>
             <p class="mt-1 text-[10px] text-slate-400">Paket jual putus memakai harga sekali bayar dan lisensi wajib dipilih.</p>

@@ -280,7 +280,9 @@ final class LicenseController extends Controller
         $price = $isInternal
             ? 0.0
             : ($isPerpetualPackage
-                ? (float) $package['perpetual_price']
+                ? ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']
+                    ? (float) $package['promo_price']
+                    : (float) $package['regular_price'])
                 : ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']
                     ? (float) $package['promo_price']
                     : (float) $package['regular_price']));

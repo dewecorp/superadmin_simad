@@ -873,13 +873,66 @@
         observer.observe(document.body, { childList: true, subtree: true });
     }
 
+    function initPackagePriceCalc() {
+        if (document.body.dataset.packagePriceBound === '1') return;
+        document.body.dataset.packagePriceBound = '1';
+        const parseMoney = (input) => Number(moneyDigits(input?.value || '')) || 0;
+        const format = (n) => new Intl.NumberFormat('id-ID').format(Math.max(0, Math.round(n)));
+        const recalc = (form) => {
+            if (!form) return;
+            const base = form.querySelector('[data-package-base]');
+            const regular = form.querySelector('[data-package-regular]');
+            const activation = form.querySelector('[data-package-activation]');
+            const yearlyPercent = form.querySelector('[data-package-yearly-percent]');
+            const yearly = form.querySelector('[data-package-yearly]');
+            const promoPercent = form.querySelector('[data-package-promo-percent]');
+            const promo = form.querySelector('[data-package-promo]');
+            const total = form.querySelector('[data-package-total]');
+            if (!regular || !promoPercent || !promo) return;
+            const baseValue = parseMoney(base);
+            const activationValue = parseMoney(activation);
+            const regularValue = baseValue + activationValue;
+            regular.value = format(regularValue);
+            regular.dataset.rawValue = String(regularValue);
+            if (yearly && yearlyPercent) {
+                const yp = Math.min(100, Math.max(0, Number(yearlyPercent.value || 0)));
+                const yearlyValue = Math.round(regularValue * (yp / 100));
+                yearly.value = format(yearlyValue);
+                yearly.dataset.rawValue = String(yearlyValue);
+            }
+            const pct = Math.min(100, Math.max(0, Number(promoPercent.value || 0)));
+            const promoValue = Math.round(regularValue * ((100 - pct) / 100));
+            promo.value = format(promoValue);
+            promo.dataset.rawValue = String(promoValue);
+            if (total) total.textContent = format(regularValue);
+        };
+        const selector = '[data-package-base],[data-package-activation],[data-package-yearly-percent],[data-package-promo-percent]';
+        document.addEventListener('input', (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            if (!target.matches(selector)) return;
+            recalc(target.closest('form'));
+        });
+        document.addEventListener('change', (event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            if (!target.matches(selector)) return;
+            recalc(target.closest('form'));
+        });
+        $$('form').forEach((form) => {
+            if (form.querySelector('[data-package-regular]')) recalc(form);
+        });
+    }
+
     window.SBM = {
         modal: (id) => openModal(document.getElementById(id)),
         closeModal: (id) => closeModal(document.getElementById(id)),
         money: (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(value) || 0),
         formatMoneyInput,
         initMoneyInputs,
+        initPackagePriceCalc,
     };
 
     initMoneyInputs();
+    initPackagePriceCalc();
 })();

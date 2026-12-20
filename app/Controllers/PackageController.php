@@ -100,8 +100,10 @@ final class PackageController extends Controller
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
         $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
         $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
-        $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
-        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): int {
+        $regularPrice = (float) $data['regular_price'];
+        $perpetualPrice = $saleModel === 'perpetual' ? $regularPrice : 0.0;
+        $this->guardPerpetualPrice($saleModel, (string) $data['status'], $regularPrice);
+        $id = Database::transaction(function () use ($data, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement, $perpetualPrice): int {
             $id = Database::insert('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
@@ -110,7 +112,7 @@ final class PackageController extends Controller
                 'distribution' => $data['distribution'],
                 'promo_price' => (float) $data['promo_price'],
                 'regular_price' => (float) $data['regular_price'],
-                'perpetual_price' => (float) ($data['perpetual_price'] ?? 0),
+                'perpetual_price' => $perpetualPrice,
                 'update_upgrade_price' => (float) ($data['update_upgrade_price'] ?? 0),
                 'perpetual_update_entitlement' => $perpetualEntitlement,
                 'duration_days' => max(1, (int) $data['duration_days']),
@@ -166,8 +168,10 @@ final class PackageController extends Controller
         $isTrial = !$isInternal && $this->request->boolean('is_trial') ? 1 : 0;
         $saleModel = $this->saleModel((string) ($data['sale_model'] ?? ''));
         $perpetualEntitlement = $this->perpetualEntitlement((string) ($data['perpetual_update_entitlement'] ?? ''));
-        $this->guardPerpetualPrice($saleModel, (string) $data['status'], (float) ($data['perpetual_price'] ?? 0));
-        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement): void {
+        $regularPrice = (float) $data['regular_price'];
+        $perpetualPrice = $saleModel === 'perpetual' ? $regularPrice : 0.0;
+        $this->guardPerpetualPrice($saleModel, (string) $data['status'], $regularPrice);
+        Database::transaction(function () use ($data, $id, $featureCodes, $isInternal, $isTrial, $saleModel, $perpetualEntitlement, $perpetualPrice): void {
             Database::update('packages', [
                 'product_id' => (int) $data['product_id'],
                 'name' => $data['name'],
@@ -176,7 +180,7 @@ final class PackageController extends Controller
                 'distribution' => $data['distribution'],
                 'promo_price' => (float) $data['promo_price'],
                 'regular_price' => (float) $data['regular_price'],
-                'perpetual_price' => (float) ($data['perpetual_price'] ?? 0),
+                'perpetual_price' => $perpetualPrice,
                 'update_upgrade_price' => (float) ($data['update_upgrade_price'] ?? 0),
                 'perpetual_update_entitlement' => $perpetualEntitlement,
                 'duration_days' => max(1, (int) $data['duration_days']),
@@ -228,10 +232,10 @@ final class PackageController extends Controller
         return in_array($value, ['none', 'included', 'paid_upgrade'], true) ? $value : 'included';
     }
 
-    private function guardPerpetualPrice(string $saleModel, string $status, float $perpetualPrice): void
+    private function guardPerpetualPrice(string $saleModel, string $status, float $regularPrice): void
     {
-        if ($saleModel === 'perpetual' && $status === 'active' && $perpetualPrice <= 0) {
-            flash('error', 'Harga Jual Putus Belum Diatur', 'Isi harga jual putus (lifetime) sebelum mengaktifkan paket ini.');
+        if ($saleModel === 'perpetual' && $status === 'active' && $regularPrice <= 0) {
+            flash('error', 'Harga Jual Putus Belum Diatur', 'Atur harga paket terlebih dahulu sebelum mengaktifkan paket jual putus.');
             redirect('/packages');
         }
     }

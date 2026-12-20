@@ -99,8 +99,8 @@ final class SubscriptionController extends Controller
         $isInternal = (int) ($package['is_internal'] ?? 0) === 1;
         $billingModel = ($package['sale_model'] ?? 'subscription') === 'perpetual' ? 'perpetual' : 'subscription';
         if ($billingModel === 'perpetual') {
-            if ((float) $package['perpetual_price'] <= 0) {
-                flash('error', 'Harga Jual Putus Belum Diatur', 'Atur harga jual putus (lifetime) pada paket terlebih dahulu.');
+            if ((float) $package['regular_price'] <= 0) {
+                flash('error', 'Harga Jual Putus Belum Diatur', 'Atur harga paket terlebih dahulu.');
                 redirect('/subscriptions');
             }
         } elseif (!$isInternal && (float) $package['regular_price'] <= 0) {
@@ -144,7 +144,7 @@ final class SubscriptionController extends Controller
             redirect('/subscriptions');
         }
         if ($billingModel === 'perpetual') {
-            $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['perpetual_price']) ? $package['promo_price'] : $package['perpetual_price']);
+            $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['regular_price']) ? $package['promo_price'] : $package['regular_price']);
         } else {
             $price = (float) (($package['promo_price'] > 0 && $package['promo_price'] < $package['regular_price']) ? $package['promo_price'] : $package['regular_price']);
         }
@@ -378,7 +378,9 @@ final class SubscriptionController extends Controller
         $price = $isInternal
             ? 0.0
             : ($isPerpetualPackage
-                ? (float) $package['perpetual_price']
+                ? ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']
+                    ? (float) $package['promo_price']
+                    : (float) $package['regular_price'])
                 : ((float) $package['promo_price'] > 0 && (float) $package['promo_price'] < (float) $package['regular_price']
                     ? (float) $package['promo_price']
                     : (float) $package['regular_price']));
