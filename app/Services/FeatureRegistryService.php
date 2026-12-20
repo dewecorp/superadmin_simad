@@ -136,13 +136,52 @@ final class FeatureRegistryService
 
     public static function groupedForSelection(bool $activeOnly = true): array
     {
-        $sql = 'SELECT * FROM features WHERE deleted_at IS NULL' . ($activeOnly ? " AND status = 'active'" : '') . ' ORDER BY category, module, name';
+        $sql = 'SELECT * FROM features WHERE deleted_at IS NULL' . ($activeOnly ? " AND status = 'active'" : '') . ' ORDER BY category, name';
         $rows = Database::fetchAll($sql);
         $grouped = [];
         foreach ($rows as $row) {
-            $key = ($row['category'] ?: 'Lainnya') . ' / ' . ($row['module'] ?: 'Umum');
+            $key = trim((string) ($row['category'] ?? ''));
+            if ($key === '') {
+                $key = 'Lainnya';
+            }
             $grouped[$key][] = $row;
         }
+
+        $order = [
+            'Dashboard' => 1,
+            'Master Data' => 2,
+            'Pembelajaran' => 3,
+            'Nilai Siswa' => 4,
+            'Kehadiran' => 5,
+            'Jadwal' => 6,
+            'Ekstrakurikuler' => 7,
+            'Pramuka' => 8,
+            'Pengelolaan Kelas' => 9,
+            'Keuangan' => 10,
+            'Pembayaran Siswa' => 11,
+            'Gaji Guru' => 12,
+            'Tabungan' => 13,
+            'Honor & Insentif' => 14,
+            'Inventaris' => 15,
+            'Surat-Surat' => 16,
+            'Program Kerja' => 17,
+            'Agenda' => 18,
+            'Supervisi' => 19,
+            'Forum Guru' => 20,
+            'Diskusi Kelas' => 21,
+            'Integrasi API' => 22,
+            'Backup & Restore' => 23,
+            'Pengaturan' => 24,
+            'Pengguna' => 25,
+            'Profil' => 26,
+            'Referensi Kurikulum' => 27,
+            'Remidial' => 28,
+            'Lainnya' => 99,
+        ];
+        uksort($grouped, static function (string $a, string $b) use ($order): int {
+            return ($order[$a] ?? 50) <=> ($order[$b] ?? 50) ?: strcasecmp($a, $b);
+        });
+
         return $grouped;
     }
 

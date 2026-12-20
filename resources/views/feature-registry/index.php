@@ -52,7 +52,7 @@ $canSync = Auth::can('catalog.sync');
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[980px] text-left text-xs">
-            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Kode fitur</th><th class="px-4 py-3">Nama & deskripsi</th><th class="px-4 py-3">Kategori / modul</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
+            <thead class="border-b border-slate-100 bg-slate-50/70 text-[10px] uppercase tracking-wide text-slate-500"><tr><th class="w-12 px-4 py-3">No</th><th class="px-4 py-3">Kode fitur</th><th class="px-4 py-3">Nama & deskripsi</th><th class="px-4 py-3">Induk Menu / Modul</th><th class="px-4 py-3">Versi</th><th class="px-4 py-3">Status</th><th class="px-4 py-3 text-right">Aksi</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
                 <?php foreach ($features as $index => $feature): ?>
                 <tr class="hover:bg-slate-50/60">

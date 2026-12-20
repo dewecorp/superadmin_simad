@@ -69,7 +69,7 @@ $extraFeatures = array_values(array_filter($packageFeatures, static fn ($value) 
                 <div class="max-h-64 space-y-3 overflow-y-auto rounded-xl border border-slate-200 p-3">
                     <?php foreach ($featureGroups as $groupLabel => $groupFeatures): ?>
                         <div>
-                            <p class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400"><?= e($groupLabel) ?></p>
+                            <p class="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-500"><?= e($groupLabel) ?> <span class="font-normal text-slate-400">(<?= count($groupFeatures) ?>)</span></p>
                             <div class="grid gap-1.5 sm:grid-cols-2">
                                 <?php foreach ($groupFeatures as $feature): ?>
                                     <label class="flex items-start gap-2 rounded-lg px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">
