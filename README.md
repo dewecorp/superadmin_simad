@@ -98,8 +98,10 @@ docs/             arsitektur, ERD, roadmap, dokumentasi API
 - Verifikasi pembayaran manual adalah satu-satunya jalur yang mengaktifkan/memperpanjang lisensi.
   Unggah bukti pembayaran saja tidak mengaktifkan lisensi.
 - Lisensi kedaluwarsa tidak menghapus data madrasah secara otomatis.
-- Kunci privat Ed25519 hanya di `storage/keys` (tidak di-commit). Public key ada di
-  `config/signing_public_keys.php` dan disalin ke SIMAD untuk verifikasi offline.
+- Kunci privat Ed25519 hanya di `storage/keys` (tidak di-commit). Public key kanonik
+  dipatok di `config/signing_keys.php`, dipublikasikan di `config/signing_public_keys.php`,
+  dan disalin ke SIMAD untuk verifikasi offline. Semua deployment Superadmin wajib memakai
+  pasangan kunci yang sama; instance tidak boleh membuat keypair baru sendiri.
 - Upgrade perpetual berbayar membuat invoice terlebih dahulu; hak update berubah hanya
   setelah pembayaran diverifikasi finance.
 - Update client memverifikasi hak update, kebijakan, kompatibilitas, SHA-256, dan tanda
@@ -171,9 +173,13 @@ Cron harian disarankan:
 
 ## Integrasi update daring ke SIMAD
 
-1. Pastikan `config/signing_public_keys.php` sudah disalin ke SIMAD
+1. Pastikan semua deployment Superadmin memakai kunci kanonik yang sama:
+   salin `storage/keys/release_ed25519.json` dan `storage/keys/license_ed25519.json`
+   dari instalasi Superadmin utama ke `storage/keys/` deployment lain. Public key
+   dipatok di `config/signing_keys.php` dan disalin ke SIMAD
    (`php scripts/generate_signing_keys.php --simad D:/laragon/www/simad/config`).
-   Kunci privat tetap hanya di `storage/keys` Superadmin.
+   Jangan membuat keypair baru per hosting; tanda tangan rilis harus valid di semua
+   instalasi SIMAD.
 2. Atur kebijakan update per instalasi di **Monitoring → detail instalasi**:
    `LATEST_ALLOWED`, `APPROVAL_REQUIRED`, atau `PINNED_VERSION`; pilih channel dan
    versi pin bila perlu. Setiap perubahan masuk riwayat.

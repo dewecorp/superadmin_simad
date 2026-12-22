@@ -254,10 +254,12 @@ final class InstallerService
 
     public static function generateSigningKeys(): void
     {
-        // On a fresh installation always create new keys. Never reuse keys
-        // that may have travelled inside a manual archive.
+        // All Superadmin installations must use the same canonical keys pinned
+        // in config/signing_keys.php. Never generate a different pair here:
+        // that would make releases fail signature verification on SIMAD
+        // installations that pin the official public key.
         foreach ([SigningService::RELEASE, SigningService::LICENSE] as $purpose) {
-            SigningService::generateKeyPair($purpose);
+            SigningService::keyPair($purpose, false);
         }
     }
 
@@ -310,9 +312,9 @@ final class InstallerService
 
         try {
             self::generateSigningKeys();
-            $log[] = 'Kunci tanda tangan lisensi dibuat.';
+            $log[] = 'Kunci tanda tangan kanonik terverifikasi.';
         } catch (Throwable $e) {
-            $log[] = 'Peringatan: kunci tanda tangan belum dibuat (' . $e->getMessage() . ').';
+            throw new InstallerException('Kunci tanda tangan kanonik belum siap: ' . $e->getMessage());
         }
 
         file_put_contents(self::lockPath(), json_encode([

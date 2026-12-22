@@ -25,7 +25,8 @@ repositori dinaikkan ke versi yang lebih tinggi, versi tersebut yang dipakai.
 
 - `.env` dan seluruh kredensial lokal
 - `storage/` (log, backup, kunci, file privat, cache)
-- `config/signing_public_keys.php`
+- `config/signing_public_keys.php` (disinkronkan runtime dari pin kanonik
+  `config/signing_keys.php`)
 - `public/uploads/`, `public/cache/`, `.htaccess`
 - `vendor/`, `node_modules/`, `.git/`
 

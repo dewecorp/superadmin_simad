@@ -11,11 +11,13 @@ if (PHP_SAPI !== 'cli') {
 }
 
 try {
-    $release = SigningService::generateKeyPair(SigningService::RELEASE);
-    $license = SigningService::generateKeyPair(SigningService::LICENSE);
+    $pins = SigningService::pinnedPublicKeys();
+    $release = $pins ? SigningService::keyPair(SigningService::RELEASE, false) : SigningService::generateKeyPair(SigningService::RELEASE);
+    $license = $pins ? SigningService::keyPair(SigningService::LICENSE, false) : SigningService::generateKeyPair(SigningService::LICENSE);
     echo "Kunci rilis  : {$release['key_id']} -> " . SigningService::privateKeyPath(SigningService::RELEASE) . "\n";
     echo "Kunci lisensi: {$license['key_id']} -> " . SigningService::privateKeyPath(SigningService::LICENSE) . "\n";
     echo "Public key   : " . SigningService::publicKeysFile() . "\n";
+    echo "Pin kanonik  : " . SigningService::pinnedKeysFile() . "\n";
 
     $target = null;
     foreach ($argv as $index => $arg) {
