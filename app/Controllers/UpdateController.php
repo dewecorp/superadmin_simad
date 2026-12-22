@@ -170,8 +170,13 @@ final class UpdateController extends Controller
                 ClientReleaseService::reportProgress($op, $adminId, 'error', $e->getMessage(), 100, 'error');
                 $this->json(['ok' => false, 'message' => $e->getMessage()], 422);
             } catch (Throwable $e) {
-                error_log('Release import failed: ' . $e->getMessage());
-                $message = 'Terjadi kesalahan saat menerbitkan rilis. Periksa log server.';
+                ClientReleaseService::writeReleaseErrorLog($e, [
+                    'event' => 'release_import_json',
+                    'sha' => $sha,
+                    'admin_id' => $adminId,
+                    'progress_op' => $op,
+                ]);
+                $message = 'Terjadi kesalahan saat menerbitkan rilis. Detail tersimpan di storage/logs/release-error.log.';
                 ClientReleaseService::reportProgress($op, $adminId, 'error', $message, 100, 'error');
                 $this->json(['ok' => false, 'message' => $message], 500);
             }
@@ -207,8 +212,12 @@ final class UpdateController extends Controller
             flash('error', 'Rilis Gagal Diterbitkan', $e->getMessage());
             redirect('/updates');
         } catch (Throwable $e) {
-            error_log('Release import failed: ' . $e->getMessage());
-            flash('error', 'Rilis Gagal Diterbitkan', 'Terjadi kesalahan saat menerbitkan rilis. Periksa log server.');
+            ClientReleaseService::writeReleaseErrorLog($e, [
+                'event' => 'release_import_form',
+                'sha' => $sha,
+                'admin_id' => $adminId,
+            ]);
+            flash('error', 'Rilis Gagal Diterbitkan', 'Terjadi kesalahan saat menerbitkan rilis. Detail tersimpan di storage/logs/release-error.log.');
             redirect('/updates');
         }
 

@@ -240,8 +240,8 @@ final class ClientReleaseService
                         'skipped' => false,
                     ];
                 } catch (Throwable $e) {
-                    error_log('Client release auto sync failed: ' . $e->getMessage());
-                    $message = 'Rilis gagal diterbitkan otomatis. Periksa log server.';
+                    self::writeReleaseErrorLog($e, ['event' => 'auto_sync_import', 'sha' => $sha]);
+                    $message = 'Rilis gagal diterbitkan otomatis. Detail tersimpan di storage/logs/release-error.log.';
                     self::writeSyncLog([
                         'event' => 'import_error',
                         'sha' => $sha,
@@ -332,6 +332,34 @@ final class ClientReleaseService
     {
         @flock($handle, LOCK_UN);
         fclose($handle);
+    }
+
+    /**
+     * Log detail rilis ke storage/logs agar error hosting tidak hilang di UI.
+     * File ini sengaja terpisah dari error_log PHP karena shared hosting sering
+     * menyembunyikan atau mengarahkan error_log ke lokasi yang tidak diketahui.
+     */
+    public static function writeReleaseErrorLog(Throwable $e, array $context = []): void
+    {
+        $directory = SBM_STORAGE . DIRECTORY_SEPARATOR . 'logs';
+        if (!is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+        $entry = array_merge([
+            'time' => date(DATE_ATOM),
+            'type' => get_class($e),
+            'message' => $e->getMessage(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            'trace' => $e->getTraceAsString(),
+            'php_version' => PHP_VERSION,
+            'sapi' => PHP_SAPI,
+        ], $context);
+        $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        if (is_string($line)) {
+            @file_put_contents($directory . DIRECTORY_SEPARATOR . 'release-error.log', $line . PHP_EOL, FILE_APPEND | LOCK_EX);
+        }
+        error_log('[SIMAD RELEASE] ' . $e->getMessage());
     }
 
     private static function writeSyncLog(array $entry): void
@@ -507,10 +535,19 @@ final class ClientReleaseService
                 'sha' => $sha,
             ];
         } catch (ClientReleaseException $e) {
+            self::writeReleaseErrorLog($e, [
+                'event' => 'release_import_failed',
+                'sha' => $sha,
+                'admin_id' => $adminId,
+            ]);
             throw $e;
         } catch (Throwable $e) {
-            error_log('Client release import failed: ' . $e->getMessage());
-            throw new ClientReleaseException('Rilis gagal diterbitkan. Periksa log server lalu coba lagi.');
+            self::writeReleaseErrorLog($e, [
+                'event' => 'release_import_exception',
+                'sha' => $sha,
+                'admin_id' => $adminId,
+            ]);
+            throw new ClientReleaseException('Rilis gagal diterbitkan. Detail tersimpan di storage/logs/release-error.log.');
         } finally {
             if (is_file($temp)) {
                 @unlink($temp);
