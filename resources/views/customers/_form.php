@@ -8,17 +8,15 @@ $formId = $formId ?? 'customer-form';
 $type = $customer['type'] ?? old('type', 'institution');
 $selectedLevel = $institution['level'] ?? $customer['level'] ?? old('level');
 $selectedFoundation = $institution['foundation_id'] ?? old('foundation_id');
-$simadProfile = $simadProfile ?? \App\Services\SimadProfileService::profile();
 
-// Field non-editable: mode edit ambil dari data pelanggan (customer/institusi);
-// mode tambah untuk jenis madrasah ambil dari profil SIMAD (tb_profil_madrasah).
-$useSimadProfile = !$isEdit && ($type === 'institution');
-$srcNpsn = $isEdit ? ($customer['npsn'] ?? $institution['npsn'] ?? '') : ((($useSimadProfile && $simadProfile !== null) ? ($simadProfile['npsn'] ?? '') : ''));
-$srcHead = $isEdit ? ($customer['head_name'] ?? $institution['head_name'] ?? '') : ((($useSimadProfile && $simadProfile !== null) ? ($simadProfile['kepala_madrasah'] ?? '') : ''));
-$srcEmail = $isEdit ? ($customer['email'] ?? '') : ((($useSimadProfile && $simadProfile !== null) ? ($simadProfile['email_madrasah'] ?? '') : ''));
-$srcAddress = $isEdit ? ($customer['address'] ?? '') : ((($useSimadProfile && $simadProfile !== null) ? ($simadProfile['alamat'] ?? '') : ''));
-$srcDistrict = $isEdit ? ($customer['district'] ?? '') : '';
-$srcRegency = $isEdit ? ($customer['regency'] ?? '') : '';
+// Identitas madrasah diisi manual saat tambah. Data hasil sinkron SIMAD
+// dipakai saat edit agar identitas pelanggan yang sudah ada tidak hilang.
+$srcNpsn = $isEdit ? ($customer['npsn'] ?? $institution['npsn'] ?? '') : '';
+$srcHead = $isEdit ? ($customer['head_name'] ?? $institution['head_name'] ?? '') : '';
+$srcEmail = $isEdit ? ($customer['email'] ?? $institution['email'] ?? '') : '';
+$srcAddress = $isEdit ? ($customer['address'] ?? $institution['address'] ?? '') : '';
+$srcDistrict = $isEdit ? ($customer['district'] ?? $institution['district'] ?? '') : '';
+$srcRegency = $isEdit ? ($customer['regency'] ?? $institution['regency'] ?? '') : '';
 $srcProvince = $isEdit ? ($customer['province'] ?? '') : '';
 $srcSource = $isEdit ? ($customer['source'] ?? '') : '';
 $srcStatus = $isEdit ? ($customer['status'] ?? 'active') : 'active';
@@ -56,9 +54,8 @@ $srcStatus = $isEdit ? ($customer['status'] ?? 'active') : 'active';
     <div class="grid gap-4 sm:grid-cols-2">
         <div class="sm:col-span-2">
             <label for="name" class="mb-1.5 block text-xs font-medium text-slate-700">Nama madrasah <span class="text-rose-500">*</span></label>
-            <?php $formName = $isEdit ? ($customer['name'] ?? old('name')) : (($type === 'institution' && $simadProfile) ? ($simadProfile['nama_madrasah'] ?? '') : ($customer['name'] ?? old('name'))); ?>
-            <input id="name" name="name" required value="<?= e($formName) ?>" <?= !$isEdit && $type === 'institution' ? 'readonly' : '' ?> class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-navy-600 focus:ring-2 focus:ring-navy-600/10">
-            <?php if (!$isEdit && $type === 'institution'): ?><p class="mt-1 text-[10px] text-slate-400">Nama ditarik dari profil SIMAD.</p><?php endif; ?>
+            <input id="name" name="name" required value="<?= e($customer['name'] ?? old('name')) ?>" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm outline-none focus:border-navy-600 focus:ring-2 focus:ring-navy-600/10">
+            <p class="mt-1 text-[10px] text-slate-400">Nama diisi manual. Data profil SIMAD akan menyusul setelah instalasi tersinkron.</p>
         </div>
         <div>
             <label for="level" class="mb-1.5 block text-xs font-medium text-slate-700">Jenjang</label>
