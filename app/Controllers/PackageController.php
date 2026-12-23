@@ -80,6 +80,7 @@ final class PackageController extends Controller
             redirect('/packages/print');
         }
         $packages = $this->exportPackages();
+        $features = $this->packageFeatures();
 
         $modelLabel = static fn (string $model): string => $model === 'perpetual' ? 'Jual putus' : 'Langganan';
         $entitlementLabel = static fn (?string $value): string => match ($value) {
@@ -93,10 +94,11 @@ final class PackageController extends Controller
             'No', 'Nama Paket', 'Kode', 'Produk', 'Distribusi', 'Model Penjualan',
             'Harga Reguler', 'Harga Promo', 'Harga per Tahun', 'Biaya Aktivasi',
             'Durasi (Hari)', 'Batas Lembaga', 'Batas Pengguna', 'Penyimpanan (GB)',
-            'Hak Update Jual Putus', 'Jumlah Fitur', 'Lisensi Aktif', 'Deskripsi',
+            'Hak Update Jual Putus', 'Jumlah Fitur', 'Rincian Fitur', 'Lisensi Aktif', 'Deskripsi',
         ];
         $rows = [];
         foreach ($packages as $index => $package) {
+            $packageFeatures = $features[(int) $package['id']] ?? [];
             $rows[] = [
                 $index + 1,
                 (string) $package['name'],
@@ -114,6 +116,7 @@ final class PackageController extends Controller
                 $package['storage_limit_gb'] !== null ? (int) $package['storage_limit_gb'] : 'Tanpa batas',
                 $entitlementLabel($package['perpetual_update_entitlement'] ?? null),
                 (int) $package['feature_count'],
+                implode(', ', $packageFeatures),
                 $activeLicenses($package),
                 (string) ($package['description'] ?? ''),
             ];
@@ -133,8 +136,33 @@ final class PackageController extends Controller
         $packages = $this->exportPackages();
         $this->view('packages/print', [
             'packages' => $packages,
+            'features' => $this->packageFeatures(),
             'printedAt' => date('Y-m-d H:i:s'),
         ], null);
+    }
+
+    /**
+     * @return array<int,array<int,string>>
+     */
+    private function packageFeatures(): array
+    {
+        $features = [];
+        foreach (Database::fetchAll(
+            "SELECT pf.package_id, pf.feature, f.name
+             FROM package_features pf LEFT JOIN features f ON f.id = pf.feature_id
+             WHERE f.id IS NULL OR (f.deleted_at IS NULL AND f.status = 'active')
+             ORDER BY pf.sort_order, pf.id"
+        ) as $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+            if ($name === '') {
+                $name = trim((string) ($row['feature'] ?? ''));
+            }
+            if ($name === '') {
+                continue;
+            }
+            $features[(int) $row['package_id']][] = $name;
+        }
+        return array_map(static fn (array $list): array => array_values(array_unique($list)), $features);
     }
 
     /**
