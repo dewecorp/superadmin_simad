@@ -4,7 +4,7 @@
     'subtitle' => 'Harga, durasi, batas, dan fasilitas paket dapat diubah tanpa mengubah kode.',
     'actions' => '<a href="' . e(url('/products')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">Produk</a>'
         . '<a href="' . e(url('/packages/export?format=xlsx')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="file-spreadsheet" class="mr-1.5 inline h-4 w-4"></i>Ekspor Excel</a>'
-        . '<a href="' . e(url('/packages/export?format=pdf')) . '" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="file-text" class="mr-1.5 inline h-4 w-4"></i>Ekspor PDF</a>'
+        . '<a href="' . e(url('/packages/print')) . '" target="_blank" rel="noopener" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"><i data-lucide="printer" class="mr-1.5 inline h-4 w-4"></i>Ekspor PDF</a>'
         . ($canManage ? '<button type="button" data-modal-open="modal-create-package" class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="plus" class="mr-1.5 inline h-4 w-4"></i>Tambah paket</button>' : ''),
 ]) ?>
 
