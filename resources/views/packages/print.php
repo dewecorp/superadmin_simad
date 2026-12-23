@@ -94,12 +94,13 @@ $limitLabel = static function ($value): string {
                 <div class="prices">
                     <div class="price-row"><span>Harga Reguler</span><strong><?= money($package['regular_price']) ?></strong></div>
                     <div class="price-row"><span>Harga Promo</span><strong><?= money($package['promo_price']) ?></strong></div>
-                    <div class="price-row"><span><?= $isPerpetual ? 'Hak Update' : 'Harga / Tahun' ?></span><strong><?= money($package['update_upgrade_price'] ?? 0) ?></strong></div>
+                    <div class="price-row"><span>Harga / Tahun</span><strong><?= money($package['update_upgrade_price'] ?? 0) ?></strong></div>
                     <div class="price-row"><span>Biaya Aktivasi</span><strong><?= money($package['activation_fee'] ?? 0) ?></strong></div>
                 </div>
 
                 <div class="meta">
                     <span>Durasi: <strong><?= (int) $package['duration_days'] ?> hari</strong></span>
+                    <span>Hak Update: <strong><?= ($package['perpetual_update_entitlement'] ?? null) === 'none' ? 'Tidak' : 'Ya' ?></strong></span>
                     <span>Lembaga: <strong><?= e($limitLabel($package['institution_limit'])) ?></strong></span>
                     <span>Pengguna: <strong><?= e($limitLabel($package['user_limit'])) ?></strong></span>
                     <span>Penyimpanan: <strong><?= e($limitLabel($package['storage_limit_gb'])) ?> GB</strong></span>
