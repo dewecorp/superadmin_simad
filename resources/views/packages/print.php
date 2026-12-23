@@ -16,13 +16,15 @@ $limitLabel = static function ($value) {
     <style>
         * { box-sizing: border-box; }
         @page { size: A4 landscape; margin: 12mm; }
-        body { margin: 0; background: #f1f5f9; color: #0f172a; font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif; font-size: 11px; }
+        body { margin: 0; background: #f1f5f9; color: #0f172a; font-family: ui-sans-serif, system-ui, 'Segoe UI', sans-serif; font-size: 12px; }
         .sheet { max-width: 1000px; margin: 0 auto; background: #fff; padding: 16px 20px; box-shadow: 0 10px 30px rgba(15,23,42,.08); }
-        .sheet-header { text-align: center; margin-bottom: 8px; }
+        .sheet-header { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; text-transform: uppercase; }
+        .header-logo { width: 40px; height: 40px; flex: 0 0 auto; }
+        .header-text { flex: 1; text-align: center; }
         .muted { color: #64748b; }
         table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-        th { text-align: left; font-size: 9px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border-bottom: 1px solid #e2e8f0; padding: 6px; }
-        td { padding: 5px 6px; border-bottom: 1px solid #f1f5f9; vertical-align: top; }
+        th { text-align: center; font-size: 10px; text-transform: uppercase; letter-spacing: .04em; color: #64748b; border: 1px solid #cbd5e1; padding: 7px 8px; }
+        td { font-size: 11px; padding: 7px 8px; border: 1px solid #cbd5e1; vertical-align: top; }
         .actions { max-width: 1000px; margin: 0 auto; display: flex; justify-content: flex-end; gap: 8px; }
         button { border: 0; border-radius: 10px; padding: 8px 14px; font-size: 12px; font-weight: 600; cursor: pointer; }
         .print { background: #0b2b4e; color: #fff; }
@@ -37,9 +39,12 @@ $limitLabel = static function ($value) {
 </div>
 <div class="sheet">
     <div class="sheet-header">
-        <h1><?= e($business) ?></h1>
-        <p class="muted" style="margin:4px 0 0">Daftar Paket Aktif SIMAD</p>
-        <p class="muted" style="margin:2px 0 0">Hanya aktif, non-trial, non-internal · Dibuat <?= e($printedAt) ?></p>
+        <img src="<?= e($logo) ?>" alt="Logo <?= e($business) ?>" class="header-logo">
+        <div class="header-text">
+            <h1><?= e($business) ?></h1>
+            <p class="muted" style="margin:4px 0 0; font-weight: 600;">Daftar Paket Aktif SIMAD</p>
+            <p class="muted" style="margin:2px 0 0">Dibuat <?= e($printedAt) ?></p>
+        </div>
     </div>
 
     <table>
@@ -90,3 +95,4 @@ $limitLabel = static function ($value) {
 </script>
 </body>
 </html>
+
