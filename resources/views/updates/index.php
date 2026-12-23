@@ -105,6 +105,59 @@ if ($canManage) {
     </div>
 </section>
 
+<?php
+$releaseLog = $releaseLog ?? ['path' => '', 'relative' => 'storage/logs/release-error.log', 'exists' => false, 'writable' => false, 'size' => 0, 'entries' => []];
+$logEntries = (array) ($releaseLog['entries'] ?? []);
+?>
+<section class="mb-4 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div class="flex items-start gap-3">
+            <div class="grid h-10 w-10 place-items-center rounded-xl <?= $logEntries ? 'bg-rose-50 text-rose-600' : 'bg-slate-100 text-slate-500' ?>"><i data-lucide="file-warning" class="h-5 w-5"></i></div>
+            <div>
+                <p class="text-sm font-semibold text-slate-900">Log Error Rilis &amp; Checksum</p>
+                <p class="text-[11px] text-slate-400">Kegagalan penerbitan, validasi checksum/tanda tangan, dan pembukaan update tercatat di hosting.</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600"><?= count($logEntries) ?> entri terbaru</span>
+            <span class="rounded-full px-2.5 py-1 text-[10px] font-semibold <?= !empty($releaseLog['writable']) ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' ?>"><?= !empty($releaseLog['writable']) ? 'Log dapat ditulis' : 'Log tidak dapat ditulis' ?></span>
+        </div>
+    </div>
+    <div class="px-5 py-4">
+        <p class="text-[10px] text-slate-400">Berkas: <code class="font-mono text-slate-600"><?= e((string) ($releaseLog['relative'] ?? 'storage/logs/release-error.log')) ?></code></p>
+        <?php if (!$logEntries): ?>
+            <p class="mt-2 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">Belum ada error rilis yang tercatat di hosting.</p>
+        <?php else: ?>
+            <div class="mt-3 space-y-2">
+                <?php foreach ($logEntries as $entry): ?>
+                    <div class="rounded-xl border border-rose-100 bg-rose-50/40 p-3 text-xs">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <p class="break-words font-semibold text-rose-800"><?= e((string) ($entry['message'] ?? 'Error tidak diketahui')) ?></p>
+                                <p class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-slate-500">
+                                    <span><?= e((string) ($entry['event'] ?? 'release_error')) ?></span>
+                                    <?php if (!empty($entry['sha'])): ?><span class="font-mono">sha <?= e(substr((string) $entry['sha'], 0, 12)) ?></span><?php endif; ?>
+                                    <?php if (!empty($entry['version'])): ?><span>v<?= e((string) $entry['version']) ?></span><?php endif; ?>
+                                    <?php if (isset($entry['percent'])): ?><span><?= (int) $entry['percent'] ?>%</span><?php endif; ?>
+                                    <?php if (!empty($entry['stage'])): ?><span>tahap <?= e((string) $entry['stage']) ?></span><?php endif; ?>
+                                </p>
+                                <p class="mt-1 break-all font-mono text-[10px] text-slate-500"><?= e((string) ($entry['type'] ?? 'Error')) ?>: <?= e((string) ($entry['file'] ?? '')) ?>:<?= e((string) ($entry['line'] ?? '')) ?></p>
+                            </div>
+                            <span class="shrink-0 text-[10px] text-slate-400"><?= e(!empty($entry['time']) ? datetime_id((string) $entry['time']) : '-') ?></span>
+                        </div>
+                        <?php if (!empty($entry['trace'])): ?>
+                            <details class="mt-2">
+                                <summary class="cursor-pointer text-[10px] font-medium text-rose-700">Detail teknis</summary>
+                                <pre class="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-white/70 p-2 text-[10px] text-slate-600"><?= e((string) $entry['trace']) ?></pre>
+                            </details>
+                        <?php endif; ?>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
+
 <form action="<?= e(url('/updates')) ?>" method="get" class="mb-4 grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-card md:grid-cols-12">
     <div class="relative md:col-span-5"><i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400"></i><input type="search" name="q" value="<?= e($q) ?>" placeholder="Versi atau nama rilis..." class="w-full rounded-xl border border-slate-200 py-2.5 pl-9 pr-3 text-xs"></div>
     <select name="status" class="rounded-xl border border-slate-200 px-3 py-2.5 text-xs md:col-span-2"><option value="">Semua status</option><?php foreach (['draft','published','archived'] as $key): ?><option value="<?= $key ?>" <?= selected($status, $key) ?>><?= status_label($key) ?></option><?php endforeach; ?></select>

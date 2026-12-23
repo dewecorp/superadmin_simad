@@ -225,6 +225,10 @@ final class ClientReleaseService
                         : 'Rilis v' . $result['version'] . ' sudah diterbitkan.';
                 } catch (ClientReleaseException $e) {
                     $message = $e->getMessage();
+                    self::writeReleaseErrorLog($e, [
+                        'event' => 'auto_sync_import_failed',
+                        'sha' => $sha,
+                    ]);
                     self::writeSyncLog([
                         'event' => 'import_failed',
                         'sha' => $sha,
@@ -360,6 +364,46 @@ final class ClientReleaseService
             @file_put_contents($directory . DIRECTORY_SEPARATOR . 'release-error.log', $line . PHP_EOL, FILE_APPEND | LOCK_EX);
         }
         error_log('[SIMAD RELEASE] ' . $e->getMessage());
+    }
+
+    public static function recordReleaseError(string $message, array $context = []): void
+    {
+        self::writeReleaseErrorLog(new \RuntimeException($message), $context);
+    }
+
+    public static function releaseErrorLogPath(): string
+    {
+        return SBM_STORAGE . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'release-error.log';
+    }
+
+    /**
+     * @return array{path:string,relative:string,exists:bool,writable:bool,size:int,entries:array<int,array<string,mixed>>}
+     */
+    public static function releaseErrorLogInfo(int $limit = 30): array
+    {
+        $path = self::releaseErrorLogPath();
+        $exists = is_file($path);
+        $entries = [];
+        if ($exists) {
+            $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (is_array($lines)) {
+                foreach (array_slice($lines, -$limit) as $line) {
+                    $decoded = json_decode($line, true);
+                    $entries[] = is_array($decoded)
+                        ? $decoded
+                        : ['time' => '', 'event' => 'raw', 'type' => 'Log', 'message' => (string) $line];
+                }
+                $entries = array_reverse($entries);
+            }
+        }
+        return [
+            'path' => $path,
+            'relative' => 'storage/logs/release-error.log',
+            'exists' => $exists,
+            'writable' => $exists ? is_writable($path) : is_writable(dirname($path)),
+            'size' => $exists ? (int) (@filesize($path) ?: 0) : 0,
+            'entries' => $entries,
+        ];
     }
 
     private static function writeSyncLog(array $entry): void
@@ -535,10 +579,13 @@ final class ClientReleaseService
                 'sha' => $sha,
             ];
         } catch (ClientReleaseException $e) {
+            $progress = $progressId !== null ? self::readProgress($progressId) : null;
             self::writeReleaseErrorLog($e, [
                 'event' => 'release_import_failed',
                 'sha' => $sha,
                 'admin_id' => $adminId,
+                'stage' => $progress['stage'] ?? null,
+                'percent' => $progress['percent'] ?? null,
             ]);
             throw $e;
         } catch (Throwable $e) {

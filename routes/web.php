@@ -68,6 +68,7 @@ $router->post('/products', [ProductController::class, 'store'], ['auth', 'permis
 $router->post('/products/{id}/update', [ProductController::class, 'update'], ['auth', 'permission:products.manage']);
 $router->post('/products/{id}/delete', [ProductController::class, 'destroy'], ['auth', 'permission:products.manage']);
 $router->get('/packages', [PackageController::class, 'index'], ['auth', 'permission:products.view']);
+$router->get('/packages/export', [PackageController::class, 'export'], ['auth', 'permission:products.view']);
 $router->post('/packages', [PackageController::class, 'store'], ['auth', 'permission:products.manage']);
 $router->post('/packages/{id}/update', [PackageController::class, 'update'], ['auth', 'permission:products.manage']);
 $router->post('/packages/{id}/delete', [PackageController::class, 'destroy'], ['auth', 'permission:products.manage']);

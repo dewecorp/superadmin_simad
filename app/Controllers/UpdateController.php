@@ -82,6 +82,7 @@ final class UpdateController extends Controller
             'channel' => $channel,
             'counts' => $counts,
             'source' => $source,
+            'releaseErrorLog' => ClientReleaseService::releaseErrorLogInfo(25),
             'breadcrumbs' => [['label' => 'Rilis & Update']],
         ]);
     }
@@ -129,7 +130,11 @@ final class UpdateController extends Controller
                     'redirect' => url('/updates'),
                 ]);
             } catch (Throwable $e) {
-                error_log('Release source refresh failed: ' . $e->getMessage());
+                ClientReleaseService::writeReleaseErrorLog($e, [
+                    'event' => 'release_source_refresh',
+                    'admin_id' => $adminId,
+                    'progress_op' => $op,
+                ]);
                 $message = 'Sumber rilis resmi belum dapat diperiksa. Coba lagi beberapa saat.';
                 ClientReleaseService::reportProgress($op, $adminId, 'error', $message, 100, 'error');
                 $this->json(['ok' => false, 'message' => $message], 503);
@@ -167,6 +172,12 @@ final class UpdateController extends Controller
             try {
                 $result = ClientReleaseService::import($sha, $adminId, $op);
             } catch (ClientReleaseException $e) {
+                ClientReleaseService::writeReleaseErrorLog($e, [
+                    'event' => 'release_import_rejected',
+                    'sha' => $sha,
+                    'admin_id' => $adminId,
+                    'progress_op' => $op,
+                ]);
                 ClientReleaseService::reportProgress($op, $adminId, 'error', $e->getMessage(), 100, 'error');
                 $this->json(['ok' => false, 'message' => $e->getMessage()], 422);
             } catch (Throwable $e) {
@@ -209,6 +220,11 @@ final class UpdateController extends Controller
         try {
             $result = ClientReleaseService::import($sha, $adminId);
         } catch (ClientReleaseException $e) {
+            ClientReleaseService::writeReleaseErrorLog($e, [
+                'event' => 'release_import_form_rejected',
+                'sha' => $sha,
+                'admin_id' => $adminId,
+            ]);
             flash('error', 'Rilis Gagal Diterbitkan', $e->getMessage());
             redirect('/updates');
         } catch (Throwable $e) {
@@ -403,10 +419,22 @@ final class UpdateController extends Controller
         if (!$release) $this->abort(404, 'Rilis tidak ditemukan.');
         $file = Database::fetch('SELECT * FROM release_files WHERE release_id = ? LIMIT 1', [(int) $id]);
         if (!$file || strlen((string) $file['checksum_sha256']) !== 64) {
+            ClientReleaseService::recordReleaseError('Rilis belum memiliki checksum SHA-256 yang valid.', [
+                'event' => 'release_publish_checksum_invalid',
+                'release_id' => (int) $id,
+                'version' => (string) $release['version'],
+                'file_id' => $file['id'] ?? null,
+                'checksum_value' => $file['checksum_sha256'] ?? null,
+            ]);
             flash('error', 'Paket Tidak Valid', 'Rilis harus memiliki paket dengan checksum SHA-256 sebelum dipublikasikan.');
             redirect('/updates/' . $id);
         }
         if ((string) setting('update_require_signature', '1') === '1' && empty($release['signature'])) {
+            ClientReleaseService::recordReleaseError('Rilis belum ditandatangani sebelum dipublikasikan.', [
+                'event' => 'release_publish_signature_missing',
+                'release_id' => (int) $id,
+                'version' => (string) $release['version'],
+            ]);
             flash('error', 'Belum Ditandatangani', 'Rilis wajib memiliki tanda tangan digital sebelum dipublikasikan.');
             redirect('/updates/' . $id);
         }
@@ -654,6 +682,12 @@ final class UpdateController extends Controller
                 throw new \RuntimeException('Signature hasil tanda tangan tidak dapat diverifikasi dengan public key aktif.');
             }
         } catch (\Throwable $e) {
+            ClientReleaseService::writeReleaseErrorLog($e, [
+                'event' => 'release_sign_failed',
+                'release_id' => (int) $id,
+                'version' => (string) $release['version'],
+                'file_path' => (string) $file['file_path'],
+            ]);
             flash('error', 'Penandatanganan Gagal', $e->getMessage());
             redirect('/updates/' . $id);
         }

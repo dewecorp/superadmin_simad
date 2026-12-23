@@ -6,6 +6,7 @@ namespace App\Controllers;
 
 use App\Core\Controller;
 use App\Core\Database;
+use App\Services\ExportService;
 use App\Services\FeatureRegistryService;
 use App\Services\PackageConfigService;
 
@@ -69,6 +70,113 @@ final class PackageController extends Controller
             'status' => $status,
             'breadcrumbs' => [['label' => 'Produk & Paket', 'url' => url('/products')], ['label' => 'Paket']],
         ]);
+    }
+
+    public function export(): void
+    {
+        $this->authorize('products.view');
+        $format = strtolower(trim((string) $this->request->query('format', 'xlsx')));
+        if (!in_array($format, ['xlsx', 'pdf'], true)) {
+            $format = 'xlsx';
+        }
+        $packages = Database::fetchAll(
+            "SELECT p.*, pr.name AS product_name,
+                    (SELECT COUNT(*) FROM package_features pf JOIN features f ON f.id = pf.feature_id
+                     WHERE pf.package_id = p.id AND f.deleted_at IS NULL AND f.status = 'active') AS feature_count,
+                    (SELECT COUNT(*) FROM licenses l WHERE l.package_id = p.id AND l.deleted_at IS NULL
+                       AND l.status IN ('active','renewal_due','grace')) AS active_licenses
+             FROM packages p JOIN products pr ON pr.id = p.product_id
+             WHERE p.deleted_at IS NULL
+               AND p.status = 'active'
+               AND COALESCE(p.is_trial, 0) = 0
+               AND COALESCE(p.is_internal, 0) = 0
+               AND pr.status = 'active'
+             ORDER BY pr.sort_order, pr.name, p.distribution, p.sort_order, p.name"
+        );
+
+        $modelLabel = static fn (string $model): string => $model === 'perpetual' ? 'Jual putus' : 'Langganan';
+        $entitlementLabel = static fn (?string $value): string => match ($value) {
+            'none' => 'Tanpa update',
+            'paid_upgrade' => 'Upgrade berbayar',
+            default => 'Termasuk update',
+        };
+        $activeLicenses = static fn (array $row): int => (int) ($row['active_licenses'] ?? 0);
+
+        if ($format === 'pdf') {
+            $headers = ['No', 'Nama Paket', 'Kode', 'Produk', 'Distribusi', 'Model', 'Harga Reguler', 'Harga Promo', 'Harga/Tahun', 'Durasi (Hari)', 'Batas L/P/GB', 'Fitur'];
+            $weights = [0.4, 2.4, 1.8, 1.8, 1.0, 1.0, 1.4, 1.4, 1.4, 0.8, 1.5, 0.7];
+            $rows = [];
+            foreach ($packages as $index => $package) {
+                $rows[] = [
+                    $index + 1,
+                    (string) $package['name'],
+                    (string) $package['code'],
+                    (string) $package['product_name'],
+                    $package['distribution'] === 'cloud' ? 'Cloud' : 'Self-Hosted',
+                    $modelLabel((string) ($package['sale_model'] ?? 'subscription')),
+                    'Rp ' . number_format((float) $package['regular_price'], 0, ',', '.'),
+                    'Rp ' . number_format((float) $package['promo_price'], 0, ',', '.'),
+                    'Rp ' . number_format((float) ($package['update_upgrade_price'] ?? 0), 0, ',', '.'),
+                    (int) $package['duration_days'],
+                    self::limitCell($package['institution_limit']) . '/' . self::limitCell($package['user_limit']) . '/' . self::limitCell($package['storage_limit_gb']),
+                    (int) $package['feature_count'],
+                ];
+            }
+            ExportService::pdf(
+                'paket-aktif-' . date('Ymd-His') . '.pdf',
+                'Daftar Paket Aktif SIMAD',
+                $headers,
+                $rows,
+                [
+                    'Hanya paket aktif (non-trial, non-internal)',
+                    count($packages) . ' paket',
+                    'Diekspor ' . date('d/m/Y H:i'),
+                ],
+                $weights
+            );
+        }
+
+        $headers = [
+            'No', 'Nama Paket', 'Kode', 'Produk', 'Distribusi', 'Model Penjualan',
+            'Harga Reguler', 'Harga Promo', 'Harga per Tahun', 'Biaya Aktivasi',
+            'Durasi (Hari)', 'Batas Lembaga', 'Batas Pengguna', 'Penyimpanan (GB)',
+            'Hak Update Jual Putus', 'Jumlah Fitur', 'Lisensi Aktif', 'Deskripsi',
+        ];
+        $rows = [];
+        foreach ($packages as $index => $package) {
+            $rows[] = [
+                $index + 1,
+                (string) $package['name'],
+                (string) $package['code'],
+                (string) $package['product_name'],
+                $package['distribution'] === 'cloud' ? 'Cloud' : 'Self-Hosted',
+                $modelLabel((string) ($package['sale_model'] ?? 'subscription')),
+                (float) $package['regular_price'],
+                (float) $package['promo_price'],
+                (float) ($package['update_upgrade_price'] ?? 0),
+                (float) ($package['activation_fee'] ?? 0),
+                (int) $package['duration_days'],
+                $package['institution_limit'] !== null ? (int) $package['institution_limit'] : 'Tanpa batas',
+                $package['user_limit'] !== null ? (int) $package['user_limit'] : 'Tanpa batas',
+                $package['storage_limit_gb'] !== null ? (int) $package['storage_limit_gb'] : 'Tanpa batas',
+                $entitlementLabel($package['perpetual_update_entitlement'] ?? null),
+                (int) $package['feature_count'],
+                $activeLicenses($package),
+                (string) ($package['description'] ?? ''),
+            ];
+        }
+        $this->audit('packages.exported', 'package', null, 'Ekspor Excel paket aktif (' . count($rows) . ' baris)');
+        ExportService::xlsx(
+            'paket-aktif-' . date('Ymd-His') . '.xlsx',
+            'Paket Aktif',
+            $headers,
+            $rows
+        );
+    }
+
+    private static function limitCell(mixed $value): string
+    {
+        return $value !== null && $value !== '' ? (string) (int) $value : '-';
     }
 
     public function store(): void
