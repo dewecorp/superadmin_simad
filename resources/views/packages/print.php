@@ -24,7 +24,7 @@ $limitLabel = static function ($value): string {
         .header-text h1 { margin: 0; font-size: 20px; letter-spacing: .02em; }
         .header-text p { margin: 3px 0 0; }
         .muted { color: #64748b; }
-        .cards { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 4px; }
+        .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
         .card { border: 2px solid #cbd5e1; border-radius: 10px; padding: 12px 14px; break-inside: avoid; page-break-inside: avoid; }
         .card-head { border-bottom: 1px dashed #cbd5e1; padding-bottom: 8px; margin-bottom: 8px; }
         .card-title { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
