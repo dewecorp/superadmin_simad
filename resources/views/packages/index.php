@@ -45,7 +45,7 @@
                 <?php if ((float) ($package['update_upgrade_price'] ?? 0) > 0): ?><p class="mt-1 text-[10px] text-slate-400">Harga per tahun <?= money($package['update_upgrade_price']) ?></p><?php endif; ?>
             </div>
             <div class="mt-3 grid grid-cols-3 gap-1.5 text-center text-[10px] text-slate-500">
-                <div class="rounded-lg bg-slate-50 p-2"><p class="font-semibold text-slate-800"><?= $package['institution_limit'] ? (int) $package['institution_limit'] : '∞' ?></p>Lembaga</div>
+                <div class="rounded-lg bg-slate-50 p-2"><p class="font-semibold text-slate-800"><?= (int) ($package['active_institutions'] ?? 0) ?></p>Lembaga</div>
                 <div class="rounded-lg bg-slate-50 p-2"><p class="font-semibold text-slate-800"><?= $package['user_limit'] ? (int) $package['user_limit'] : '∞' ?></p>Pengguna</div>
                 <div class="rounded-lg bg-slate-50 p-2"><p class="font-semibold text-slate-800"><?= $package['storage_limit_gb'] ? (int) $package['storage_limit_gb'] . ' GB' : '∞' ?></p>Penyimpanan</div>
             </div>

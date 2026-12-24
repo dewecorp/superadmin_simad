@@ -36,6 +36,14 @@ final class PackageController extends Controller
         $packages = Database::fetchAll(
             'SELECT p.*, pr.name AS product_name,
                     (SELECT COUNT(*) FROM licenses l WHERE l.package_id = p.id AND l.deleted_at IS NULL AND l.status IN ("active","renewal_due","grace")) AS active_licenses,
+                    (SELECT COUNT(DISTINCT i.id)
+                     FROM licenses l
+                     JOIN institutions i ON i.deleted_at IS NULL
+                     JOIN customers c ON c.id = i.customer_id AND c.deleted_at IS NULL
+                     LEFT JOIN foundations f ON f.id = i.foundation_id AND f.deleted_at IS NULL
+                     WHERE l.package_id = p.id AND l.deleted_at IS NULL
+                       AND l.status IN ("active","renewal_due","grace")
+                       AND (i.customer_id = l.customer_id OR f.customer_id = l.customer_id)) AS active_institutions,
                     (SELECT COUNT(*) FROM package_features pf JOIN features f ON f.id = pf.feature_id WHERE pf.package_id = p.id AND f.status = \'active\') AS feature_count
              FROM packages p JOIN products pr ON pr.id = p.product_id
              WHERE ' . implode(' AND ', $where) . ' ORDER BY p.distribution, p.sort_order, p.name',
