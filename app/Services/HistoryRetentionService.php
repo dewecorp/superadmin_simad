@@ -17,6 +17,7 @@ use Throwable;
  * Rilis, lisensi, invoice, dan data pelanggan TIDAK ikut dihapus di sini.
  *
  * installation_heartbeats, simad_update_clients, dan update_deployments memakai retensi 2x24 jam.
+ * Temuan keamanan berstatus resolved/false_positive dihapus setelah 3x24 jam.
  */
 final class HistoryRetentionService
 {
@@ -25,6 +26,9 @@ final class HistoryRetentionService
 
     /** Retensi khusus tabel heartbeat metadata dan peristiwa update (2x24 jam). */
     public const LONG_RETENTION_HOURS = 48;
+
+    /** Temuan keamanan yang sudah selesai/false positive disimpan 3x24 jam. */
+    public const CLOSED_FINDING_RETENTION_HOURS = 72;
 
     /** Jeda minimal antar-pembersihan oportunistik (menit). */
     public const MIN_INTERVAL_MINUTES = 60;
@@ -103,6 +107,22 @@ final class HistoryRetentionService
                 [$tableCutoff]
             );
         }
+
+        if (Database::value(
+            'SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            ['security_findings']
+        )) {
+            $findingCutoff = date('Y-m-d H:i:s', time() - (self::CLOSED_FINDING_RETENTION_HOURS * 3600));
+            $deleted['security_findings'] = Database::delete(
+                'security_findings',
+                "status IN ('resolved', 'false_positive')
+                 AND COALESCE(resolved_at, updated_at, last_seen_at) < ?",
+                [$findingCutoff]
+            );
+        } else {
+            $deleted['security_findings'] = 0;
+        }
+
         return [
             'hours' => $hours,
             'cutoff' => $cutoff,

@@ -15,6 +15,7 @@
         initConfirmations();
         initProgressForms();
         initTableSearch();
+        initResponsiveTables();
         initAutoFilters();
         initCopyButtons();
         initFlash();
@@ -45,6 +46,7 @@
                         item.classList.toggle('text-slate-500', !active);
                     });
                     panels.forEach((panel) => panel.classList.toggle('hidden', panel.dataset.panel !== button.dataset.tab));
+                    document.dispatchEvent(new CustomEvent('sbm:tables-refresh'));
                 });
             });
         });
@@ -450,11 +452,194 @@
             if (!target) return;
             input.addEventListener('input', function () {
                 const query = this.value.toLowerCase().trim();
+                $$('.rt-detail-row.is-open', target).forEach((detail) => detail._rtClose?.());
                 $$('tbody tr', target).forEach((row) => {
-                    row.classList.toggle('hidden', query !== '' && !row.textContent.toLowerCase().includes(query));
+                    if (row.classList.contains('rt-detail-row')) return;
+                    const match = query === '' || row.textContent.toLowerCase().includes(query);
+                    row.classList.toggle('hidden', !match);
+                    const detail = row.nextElementSibling;
+                    if (detail && detail.classList.contains('rt-detail-row')) {
+                        detail._rtClose?.();
+                    }
                 });
             });
         });
+    }
+
+    // Tabel dengan banyak kolom tidak lagi memakai scroll horizontal. Kolom yang
+    // tidak muat disembunyikan; tiap baris punya tombol + untuk membuka nilai
+    // kolom tersebut di bawah baris. Isi sel dipindahkan, bukan disalin, supaya
+    // form, tautan, dan event handler tetap bekerja.
+    function initResponsiveTables() {
+        const tables = $$('.overflow-x-auto table, table[class*="min-w-"]').filter((table) =>
+            !table.closest('[data-responsive-table="off"], .print-card')
+        );
+        if (!tables.length) return;
+
+        let detailId = 0;
+
+        const resetTable = (table) => {
+            $$('.rt-detail-row.is-open', table).forEach((detail) => detail._rtClose?.());
+            $$('.rt-toggle-head, .rt-toggle-cell, .rt-detail-row', table).forEach((el) => el.remove());
+            $$('.rt-hidden', table).forEach((el) => el.classList.remove('rt-hidden'));
+            table.classList.remove('rt-table');
+        };
+
+        const buildTable = (table) => {
+            resetTable(table);
+
+            const headRow = table.querySelector('thead tr');
+            const body = table.tBodies[0];
+            if (!headRow || !body) return;
+
+            const headers = Array.from(headRow.children);
+            if (headers.length < 3) return;
+            if (headers.some((cell) => cell.colSpan > 1 || cell.rowSpan > 1)) return;
+
+            const rows = Array.from(body.rows).filter((row) => !row.classList.contains('rt-detail-row'));
+            if (!rows.length) return;
+            if (rows.some((row) => Array.from(row.children).some((cell) => cell.colSpan > 1 || cell.rowSpan > 1))) return;
+
+            const wrap = table.closest('.overflow-x-auto') || table.parentElement;
+            if (wrap && wrap !== table) wrap.classList.add('rt-wrap');
+            table.classList.add('rt-table');
+
+            const width = Math.max(280, (wrap && wrap.clientWidth) || table.clientWidth || window.innerWidth);
+            const maxVisible = Math.max(2, Math.min(8, Math.floor((width - 46) / 150)));
+            const visible = Math.min(headers.length, maxVisible);
+            if (visible >= headers.length) return;
+
+            headers.forEach((cell, index) => {
+                if (index >= visible) cell.classList.add('rt-hidden');
+            });
+
+            const toggleHead = document.createElement('th');
+            toggleHead.className = 'rt-toggle-head';
+            toggleHead.scope = 'col';
+            toggleHead.innerHTML = '<span class="sr-only">Kolom lainnya</span>';
+            headRow.appendChild(toggleHead);
+
+            rows.forEach((row) => {
+                const cells = Array.from(row.children);
+                cells.forEach((cell, index) => {
+                    if (index >= visible) cell.classList.add('rt-hidden');
+                });
+
+                const toggleCell = document.createElement('td');
+                toggleCell.className = 'rt-toggle-cell';
+
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.className = 'rt-toggle';
+                button.textContent = '+';
+                button.setAttribute('aria-expanded', 'false');
+                button.setAttribute('aria-label', 'Tampilkan kolom lainnya');
+                button.title = 'Tampilkan kolom lainnya';
+                toggleCell.appendChild(button);
+                row.appendChild(toggleCell);
+
+                const detail = document.createElement('tr');
+                detail.className = 'rt-detail-row';
+                detailId += 1;
+                detail.id = 'rt-detail-' + detailId;
+                button.setAttribute('aria-controls', detail.id);
+
+                const detailCell = document.createElement('td');
+                detailCell.colSpan = visible + 1;
+
+                const grid = document.createElement('div');
+                grid.className = 'rt-detail-grid';
+
+                const pairs = [];
+                for (let index = visible; index < headers.length; index += 1) {
+                    const item = document.createElement('div');
+                    item.className = 'rt-detail-item';
+
+                    const label = document.createElement('p');
+                    label.className = 'rt-detail-label';
+                    label.textContent = (headers[index].textContent || '').trim() || ('Kolom ' + (index + 1));
+
+                    const value = document.createElement('div');
+                    value.className = 'rt-detail-value';
+
+                    item.appendChild(label);
+                    item.appendChild(value);
+                    grid.appendChild(item);
+                    pairs.push({ cell: cells[index], value });
+                }
+
+                detailCell.appendChild(grid);
+                detail.appendChild(detailCell);
+                row.after(detail);
+
+                const open = () => {
+                    if (detail.classList.contains('is-open')) return;
+                    pairs.forEach(({ cell, value }) => {
+                        if (!cell) return;
+                        while (cell.firstChild) value.appendChild(cell.firstChild);
+                    });
+                    detail.classList.add('is-open');
+                    button.textContent = '\u2212';
+                    button.setAttribute('aria-expanded', 'true');
+                    button.setAttribute('aria-label', 'Tutup kolom lainnya');
+                    button.title = 'Tutup kolom lainnya';
+                };
+
+                const close = () => {
+                    if (!detail.classList.contains('is-open')) return;
+                    pairs.forEach(({ cell, value }) => {
+                        if (cell) {
+                            while (value.firstChild) cell.appendChild(value.firstChild);
+                        } else {
+                            value.textContent = '';
+                        }
+                    });
+                    detail.classList.remove('is-open');
+                    button.textContent = '+';
+                    button.setAttribute('aria-expanded', 'false');
+                    button.setAttribute('aria-label', 'Tampilkan kolom lainnya');
+                    button.title = 'Tampilkan kolom lainnya';
+                };
+
+                detail._rtClose = close;
+                button.addEventListener('click', () => {
+                    if (detail.classList.contains('is-open')) {
+                        close();
+                    } else {
+                        open();
+                    }
+                });
+            });
+        };
+
+        const run = () => tables.forEach((table) => {
+            if (document.body.contains(table)) buildTable(table);
+        });
+
+        run();
+
+        let timer = null;
+        const schedule = () => {
+            if (timer !== null) window.clearTimeout(timer);
+            timer = window.setTimeout(run, 120);
+        };
+        window.addEventListener('resize', schedule);
+        window.addEventListener('load', schedule, { once: true });
+        document.addEventListener('sbm:tables-refresh', schedule);
+        const main = document.getElementById('app-main');
+        if (main && window.ResizeObserver) {
+            let lastWidth = Math.round(main.getBoundingClientRect().width);
+            const observer = new ResizeObserver(() => {
+                const width = Math.round(main.getBoundingClientRect().width);
+                if (width === lastWidth) return;
+                lastWidth = width;
+                schedule();
+            });
+            observer.observe(main);
+        }
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(schedule).catch(() => {});
+        }
     }
 
     function initAutoFilters() {

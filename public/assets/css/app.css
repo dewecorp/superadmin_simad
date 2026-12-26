@@ -92,6 +92,50 @@ body {
 
 input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
 
+/* Tabel lebar: kolom yang tidak muat disembunyikan dan dibuka lewat tombol +. */
+.rt-wrap { overflow-x: hidden !important; }
+.rt-table { width: 100% !important; min-width: 0 !important; table-layout: fixed; }
+.rt-table th,
+.rt-table td { overflow-wrap: anywhere; word-break: normal; }
+.rt-table .rt-hidden { display: none !important; }
+.rt-table .rt-toggle-head,
+.rt-table .rt-toggle-cell { width: 2.75rem; padding-left: .35rem !important; padding-right: .35rem !important; text-align: center; }
+.rt-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: .5rem;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #0b2b4e;
+    font-size: .95rem;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    transition: background .15s ease, border-color .15s ease, color .15s ease;
+}
+.rt-toggle:hover { background: #f1f5f9; border-color: #cbd5e1; }
+.rt-toggle[aria-expanded="true"] { background: #0b2b4e; border-color: #0b2b4e; color: #fff; }
+.rt-detail-row { display: none; }
+.rt-detail-row.is-open { display: table-row; }
+.rt-detail-row > td { padding: 0 !important; background: #f8fafc; }
+.rt-detail-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .7rem 1rem;
+    padding: .8rem 1rem 1rem;
+    border-top: 1px dashed #e2e8f0;
+}
+@media (min-width: 640px) { .rt-detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1024px) { .rt-detail-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.rt-detail-item { min-width: 0; }
+.rt-detail-label { margin: 0 0 .15rem; font-size: 9px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #94a3b8; }
+.rt-detail-value { font-size: 11px; line-height: 1.45; color: #334155; overflow-wrap: anywhere; }
+.rt-detail-value a { color: #123a5f; text-decoration: underline; }
+.rt-detail-value form { display: inline-flex; }
+
 @media print {
     aside, header, footer, .no-print { display: none !important; }
     #app-main { padding-left: 0 !important; }
