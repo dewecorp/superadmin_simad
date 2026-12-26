@@ -14,7 +14,6 @@ require dirname(__DIR__) . '/config/bootstrap.php';
 
 use App\Core\Crypto;
 use App\Core\Database;
-use App\Services\ClientBackupService;
 
 $baseUrl = rtrim($argv[1] ?? 'http://127.0.0.1:8099', '/');
 $suffix = strtoupper(bin2hex(random_bytes(4)));
@@ -145,80 +144,11 @@ try {
     $assert('previous backup count preserved', (int) ($installation2['backup_count'] ?? -1) === 7);
     $assert('previous backup auto flag preserved', (int) ($installation2['backup_auto_enabled'] ?? -1) === 1);
 
-    // Alur dua arah: Superadmin meminta backup -> heartbeat client mengambil permintaan.
-    $created = ClientBackupService::request($installationId, null, 'Integration test backup');
-    $requestRow = $created['request'] ?? [];
-    $backupRequestId = (int) ($requestRow['id'] ?? 0);
-    $assert('superadmin backup request queued', !empty($created['queued']) && $backupRequestId > 0);
-    $assert('queued request status pending', ($requestRow['status'] ?? '') === 'pending');
-
-    $claimBody = json_encode(['app_version' => '1.8.0', 'update_status' => 'idle'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
-    $claim = $request($claimBody, $signedHeaders($claimBody));
-    $claimDecoded = json_decode($claim['body'], true);
-    $assert('heartbeat with pending backup request returns 200', $claim['status'] === 200, 'status=' . $claim['status']);
-    $assert('heartbeat claim response signed', $verify($claim));
-    $claimed = $claimDecoded['data']['backup_request'] ?? null;
-    $assert('heartbeat delivers pending backup request', is_array($claimed) && (int) ($claimed['id'] ?? 0) === $backupRequestId);
-    $requestAfterClaim = ClientBackupService::find($backupRequestId);
-    $assert('claimed request marked delivered', ($requestAfterClaim['status'] ?? '') === 'delivered' && !empty($requestAfterClaim['delivered_at']));
-
-    $claimAgain = $request($claimBody, $signedHeaders($claimBody));
-    $claimAgainDecoded = json_decode($claimAgain['body'], true);
-    $assert('next heartbeat does not duplicate delivered request', $claimAgain['status'] === 200 && array_key_exists('backup_request', $claimAgainDecoded['data'] ?? []) && $claimAgainDecoded['data']['backup_request'] === null);
-
-    $reportPayload = [
-        'request_id' => $backupRequestId,
-        'status' => 'completed',
-        'file' => 'simad-db-20261226-101500-a1b2c3.sql',
-        'size_mb' => 12.5,
-        'duration_ms' => 1320,
-        'method' => 'mysqldump',
-        'backup_count' => 8,
-        'auto_enabled' => true,
-        'backup_at' => '2026-12-26 10:15:00',
-        'message' => 'Backup selesai.',
-    ];
-    $reportBody = json_encode($reportPayload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
-    $reported = $request($reportBody, $signedHeaders($reportBody), '/api/v1/installation/backup-report');
-    $reportedDecoded = json_decode($reported['body'], true);
-    $assert('backup report endpoint returns 200', $reported['status'] === 200, 'status=' . $reported['status'] . ' body=' . $reported['body']);
-    $assert('backup report response signed', $verify($reported));
-    $assert('backup report success', !empty($reportedDecoded['success']) && ($reportedDecoded['data']['status'] ?? '') === 'completed');
-    $completedRequest = ClientBackupService::find($backupRequestId);
-    $assert('backup request stored completed metadata', ($completedRequest['status'] ?? '') === 'completed'
-        && ($completedRequest['backup_file'] ?? '') === 'simad-db-20261226-101500-a1b2c3.sql'
-        && abs((float) ($completedRequest['backup_size_mb'] ?? 0) - 12.5) < 0.001
-        && (int) ($completedRequest['backup_duration_ms'] ?? 0) === 1320
-        && ($completedRequest['backup_method'] ?? '') === 'mysqldump');
-    $installationAfterReport = Database::fetch('SELECT * FROM installations WHERE id = ?', [$installationId]);
-    $assert('installation metadata updated from backup report', ($installationAfterReport['backup_status'] ?? '') === 'ok'
-        && (string) ($installationAfterReport['backup_last_at'] ?? '') === '2026-12-26 10:15:00'
-        && abs((float) ($installationAfterReport['backup_last_size_mb'] ?? 0) - 12.5) < 0.001
-        && (int) ($installationAfterReport['backup_count'] ?? 0) === 8
-        && (int) ($installationAfterReport['backup_auto_enabled'] ?? 0) === 1);
-    $assert('backup report never stores raw database contents', !array_key_exists('sql', $completedRequest ?? []) && !array_key_exists('dump', $completedRequest ?? []));
-
-    $duplicate = $request($reportBody, $signedHeaders($reportBody), '/api/v1/installation/backup-report');
-    $duplicateDecoded = json_decode($duplicate['body'], true);
-    $assert('duplicate backup report is idempotent', $duplicate['status'] === 200 && !empty($duplicateDecoded['data']['duplicate']), 'status=' . $duplicate['status']);
-
-    // Permintaan kedua: gagal lapor setelah dibatalkan harus ditolak.
-    $secondRequest = ClientBackupService::request($installationId, null, 'Cancelled test');
-    $secondId = (int) ($secondRequest['request']['id'] ?? 0);
-    $assert('second request queued after first completed', !empty($secondRequest['queued']) && $secondId > $backupRequestId);
-    ClientBackupService::cancel($installationId, $secondId);
-    $cancelledReport = [
-        'request_id' => $secondId,
-        'status' => 'failed',
-        'message' => 'late report',
-    ];
-    $cancelledBody = json_encode($cancelledReport, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
-    $late = $request($cancelledBody, $signedHeaders($cancelledBody), '/api/v1/installation/backup-report');
-    $lateDecoded = json_decode($late['body'], true);
-    $assert('report for cancelled request rejected 422', $late['status'] === 422 && ($lateDecoded['code'] ?? '') === 'invalid_backup_report', 'status=' . $late['status']);
-    $assert('cancelled request remains cancelled', (ClientBackupService::find($secondId)['status'] ?? '') === 'cancelled');
-    $installationAfterCancel = Database::fetch('SELECT backup_count, backup_status FROM installations WHERE id = ?', [$installationId]);
-    $assert('cancelled report does not alter backup metadata', (int) ($installationAfterCancel['backup_count'] ?? 0) === 8 && ($installationAfterCancel['backup_status'] ?? '') === 'ok');
+    // Backup hanya lokal di client; heartbeat tidak mengantrekan permintaan backup.
+    $noQueueBody = json_encode(['app_version' => '1.8.0', 'update_status' => 'idle'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
+    $noQueue = $request($noQueueBody, $signedHeaders($noQueueBody));
+    $noQueueDecoded = json_decode($noQueue['body'], true);
+    $assert('heartbeat no longer returns backup_request', $noQueue['status'] === 200 && !array_key_exists('backup_request', $noQueueDecoded['data'] ?? []));
 } catch (Throwable $e) {
     $assert('test runs without exception', false, $e->getMessage());
 } finally {

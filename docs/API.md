@@ -197,42 +197,10 @@ konten madrasah (nilai rapor, data siswa, dokumen) yang boleh dikirim.
 
 `backup_status`: `ok|failed|unknown`. Field opsional `backup_last_at` (waktu backup sukses
 terakhir), `backup_last_size_mb`, `backup_count`, dan `backup_auto_enabled` hanya berisi
-metadata backup lokal SIMAD (bukan isi database). Field yang tidak dikirim tidak menimpa
-nilai sebelumnya. Backup berjalan dua arah: client membuat backup lokal otomatis, dan
-Superadmin dapat meminta backup tambahan dari halaman monitoring.
-
-Bila ada permintaan backup aktif dari Superadmin, respons heartbeat menyertakan
-`data.backup_request` (satu permintaan per heartbeat). Client kemudian membuat backup
-lokal dan wajib melapor ke `POST /api/v1/installation/backup-report`.
-
-### `POST /api/v1/installation/backup-report` - bertanda tangan
-
-Menerima status/metadata hasil permintaan backup Superadmin. Alias lama:
-`POST /api/v1/installations/backup-report`.
-
-```json
-{
-  "request_id": 12,
-  "status": "completed",
-  "file": "simad-db-20261226-101500-a1b2c3.sql",
-  "size_mb": 42.75,
-  "duration_ms": 1830,
-  "method": "mysqldump",
-  "backup_count": 8,
-  "auto_enabled": true,
-  "backup_at": "2026-12-26 10:15:00",
-  "message": "Backup diminta Superadmin berhasil dibuat."
-}
-```
-
-- `status` hanya `completed` atau `failed`.
-- `request_id` wajib milik instalasi yang terautentikasi.
-- Server hanya menyimpan metadata (nama file, ukuran, metode, durasi, jumlah file);
-  isi database tidak boleh diunggah dan tidak disimpan di Superadmin.
-- Status `completed` memperbarui metadata backup instalasi. `failed` menyimpan
-  `error_message` dan menandai `backup_status = failed` tanpa menghapus metadata
-  backup sukses sebelumnya.
-- Laporan duplikat bersifat idempoten; permintaan `cancelled`/`expired` ditolak `422`.
+metadata backup lokal SIMAD. Field yang tidak dikirim tidak menimpa nilai sebelumnya.
+Client tetap membuat backup lokal otomatis sesuai jadwalnya. Backup hanya disimpan di server
+client. Superadmin tidak menarik dan tidak menyimpan isi database. Tidak ada endpoint tarik
+dump atau `backup-report` di server Superadmin.
 
 ### `POST /api/v1/security/report` - bertanda tangan
 

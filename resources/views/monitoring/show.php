@@ -389,22 +389,11 @@ $securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecuri
     <?php endif; ?>
 </section>
 
-<?php
-$backupRequestRows = $backupRequests ?? [];
-$backupStatusLabels = $backupStatuses ?? [];
-$activeBackupRequest = null;
-foreach ($backupRequestRows as $backupRow) {
-    if (in_array((string) ($backupRow['status'] ?? ''), ['pending', 'delivered'], true)) {
-        $activeBackupRequest = $backupRow;
-        break;
-    }
-}
-?>
 <section id="backup" class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
             <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-900"><i data-lucide="database-backup" class="h-4 w-4 text-navy-700"></i> Backup Database Client</h2>
-            <p class="mt-1 text-[11px] text-slate-400">Dua arah: client menjalankan backup lokal otomatis, Superadmin dapat meminta backup saat dibutuhkan. File backup tetap di server client; Superadmin hanya menerima status dan metadata.</p>
+            <p class="mt-1 text-[11px] text-slate-400">Backup dibuat dan disimpan hanya di server client. Superadmin menampilkan status dan metadata yang dilaporkan lewat heartbeat; isi database tidak dikirim.</p>
         </div>
         <?= badge((string) ($installation['backup_status'] ?? 'unknown'), $installation['backup_status'] ? ucfirst((string) $installation['backup_status']) : 'Tidak diketahui') ?>
     </div>
@@ -425,76 +414,10 @@ foreach ($backupRequestRows as $backupRow) {
             <p class="text-[10px] text-slate-400">Retensi dan interval diatur di client</p>
         </div>
     </div>
-    <?php if ($canManage): ?>
     <div class="border-t border-slate-100 px-5 py-4">
-        <?php if ($installation['status'] !== 'active'): ?>
-            <p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Permintaan backup hanya dapat dikirim ke instalasi berstatus aktif.</p>
-        <?php elseif ($activeBackupRequest): ?>
-            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-                <div class="text-[11px] leading-relaxed text-amber-900">
-                    Permintaan <strong>#<?= (int) $activeBackupRequest['id'] ?></strong> sedang aktif (<?= e((string) ($backupStatusLabels[$activeBackupRequest['status']] ?? status_label((string) $activeBackupRequest['status']))) ?>).
-                    <?= !empty($activeBackupRequest['reason']) ? ' Alasan: ' . e((string) $activeBackupRequest['reason']) : '' ?>
-                </div>
-                <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-requests/' . (int) $activeBackupRequest['id'] . '/cancel')) ?>" method="post" data-confirm="Batalkan permintaan backup aktif ini?" data-confirm-title="Batalkan Permintaan Backup">
-                    <?= csrf_field() ?>
-                    <button class="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Batalkan permintaan</button>
-                </form>
-            </div>
-        <?php else: ?>
-            <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-request')) ?>" method="post" class="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
-                <?= csrf_field() ?>
-                <div>
-                    <label for="backup-reason" class="mb-1.5 block text-xs font-medium text-slate-700">Alasan permintaan backup (opsional)</label>
-                    <input id="backup-reason" name="reason" type="text" maxlength="255" placeholder="Contoh: sebelum migrasi / investigasi insiden" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
-                    <p class="mt-1 text-[10px] text-slate-400">Client akan membuat backup pada heartbeat bertanda tangan berikutnya. File tidak diunduh ke Superadmin.</p>
-                </div>
-                <button class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="database-backup" class="mr-1.5 inline h-3.5 w-3.5"></i>Minta Backup Client</button>
-            </form>
-        <?php endif; ?>
+        <p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Backup lokal berjalan otomatis di server client. Superadmin tidak menarik atau menyimpan isi database client.</p>
     </div>
-    <?php endif; ?>
-    <div class="border-t border-slate-100 px-5 py-4">
-        <h3 class="mb-3 text-xs font-semibold text-slate-700">Riwayat Permintaan Backup</h3>
-        <?php if (!$backupRequestRows): ?>
-            <p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Belum ada permintaan backup dari Superadmin. Backup otomatis client tetap berjalan sesuai jadwal lokal dan dilaporkan melalui heartbeat.</p>
-        <?php else: ?>
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[860px] text-left text-xs">
-                <thead class="text-[10px] uppercase text-slate-400">
-                    <tr><th class="w-10 py-2">No</th><th class="py-2">Diminta</th><th class="py-2">Oleh</th><th class="py-2">Alasan</th><th class="py-2">Status</th><th class="py-2">Hasil</th><th class="py-2">Selesai</th><th class="py-2 text-right">Aksi</th></tr>
-                </thead>
-                <tbody class="divide-y divide-slate-50">
-                <?php foreach ($backupRequestRows as $index => $backupRow): ?>
-                    <tr class="align-top">
-                        <td class="py-2.5 text-slate-400"><?= $index + 1 ?></td>
-                        <td class="py-2.5 text-slate-500"><?= e(datetime_id($backupRow['requested_at'])) ?><div class="text-[10px] text-slate-400"><?= e(ago($backupRow['requested_at'])) ?></div></td>
-                        <td class="py-2.5 text-slate-500"><?= e($backupRow['admin_name'] ?: 'Sistem') ?></td>
-                        <td class="max-w-[220px] py-2.5 text-[11px] text-slate-600"><?= e($backupRow['reason'] ?: '-') ?></td>
-                        <td class="py-2.5"><?= badge((string) $backupRow['status'], $backupStatusLabels[$backupRow['status']] ?? null) ?></td>
-                        <td class="py-2.5 text-[10px] text-slate-500">
-                            <?php if (!empty($backupRow['backup_file'])): ?>
-                                <p class="break-all font-mono text-slate-700"><?= e($backupRow['backup_file']) ?></p>
-                                <p><?= e(number_format((float) ($backupRow['backup_size_mb'] ?? 0), 2, ',', '.')) ?> MB<?= !empty($backupRow['backup_method']) ? ' &middot; ' . e($backupRow['backup_method']) : '' ?><?= !empty($backupRow['backup_duration_ms']) ? ' &middot; ' . e(number_format((int) $backupRow['backup_duration_ms'] / 1000, 1, ',', '.')) . ' dtk' : '' ?></p>
-                            <?php endif; ?>
-                            <?php if (!empty($backupRow['error_message'])): ?><p class="break-words text-rose-600"><?= e($backupRow['error_message']) ?></p><?php endif; ?>
-                            <?php if (empty($backupRow['backup_file']) && empty($backupRow['error_message'])): ?>-<?php endif; ?>
-                        </td>
-                        <td class="py-2.5 text-[10px] text-slate-500"><?= e(!empty($backupRow['finished_at']) ? datetime_id($backupRow['finished_at']) : '-') ?><?php if (!empty($backupRow['delivered_at'])): ?><div class="text-slate-400">Diterima <?= e(datetime_id($backupRow['delivered_at'])) ?></div><?php endif; ?></td>
-                        <td class="py-2.5 text-right">
-                            <?php if ($canManage && in_array((string) $backupRow['status'], ['pending', 'delivered'], true)): ?>
-                                <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-requests/' . (int) $backupRow['id'] . '/cancel')) ?>" method="post" data-confirm="Batalkan permintaan backup ini?" data-confirm-title="Batalkan Permintaan Backup">
-                                    <?= csrf_field() ?>
-                                    <button class="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Batalkan</button>
-                                </form>
-                            <?php else: ?>-<?php endif; ?>
-                        </td>
-                    </tr>
-                <?php endforeach; ?>
-                </tbody>
-            </table>
-        </div>
-        <?php endif; ?>
-    </div>
+</section>
 </section>
 
 <section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

@@ -11,7 +11,6 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\UploadService;
-use App\Services\ClientBackupService;
 use App\Services\FeatureRegistryService;
 use App\Services\LicenseService;
 use App\Services\NotificationService;
@@ -261,15 +260,6 @@ final class LicenseApiController extends Controller
             $recorded = true;
         }
 
-        // Permintaan backup dari Superadmin dikirim melalui respons heartbeat bertanda tangan.
-        // Klien mengeksekusi backup lokal lalu melapor status/metadata; isi DB tidak diunggah.
-        $backupRequest = null;
-        try {
-            $backupRequest = ClientBackupService::claimNext((int) $installation['id']);
-        } catch (\Throwable $e) {
-            error_log('Client backup claim failed: ' . $e->getMessage());
-        }
-
         ApiGuard::signedJson([
             'success' => true,
             'message' => $recorded ? 'Heartbeat diterima.' : 'Heartbeat diterima. Metadata tidak disimpan karena pelanggan belum memberi persetujuan monitoring.',
@@ -277,34 +267,7 @@ final class LicenseApiController extends Controller
                 'received_at' => $now,
                 'monitoring_consent' => $effectiveConsent,
                 'recorded' => $recorded,
-                'backup_request' => $backupRequest,
             ],
-        ], $auth['secret']);
-    }
-
-    public function backupReport(): void
-    {
-        $auth = ApiGuard::authenticate($this->request);
-        try {
-            $result = ClientBackupService::recordReport((int) $auth['installation']['id'], $this->request->all());
-        } catch (\InvalidArgumentException $e) {
-            ApiGuard::signedJson([
-                'success' => false,
-                'code' => 'invalid_backup_report',
-                'message' => $e->getMessage(),
-            ], $auth['secret'], 422);
-        } catch (\Throwable $e) {
-            error_log('Client backup report failed: ' . $e->getMessage());
-            ApiGuard::signedJson([
-                'success' => false,
-                'code' => 'backup_report_failed',
-                'message' => 'Laporan backup gagal diproses.',
-            ], $auth['secret'], 500);
-        }
-        ApiGuard::signedJson([
-            'success' => true,
-            'message' => !empty($result['duplicate']) ? 'Laporan backup sudah pernah diterima.' : 'Laporan backup diterima.',
-            'data' => $result,
         ], $auth['secret']);
     }
 

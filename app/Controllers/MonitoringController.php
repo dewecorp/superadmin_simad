@@ -8,7 +8,6 @@ use App\Core\ApiGuard;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
-use App\Services\ClientBackupService;
 use App\Services\LicenseService;
 use App\Services\SecurityDiagnosticsService;
 use App\Services\SimadProfileService;
@@ -124,12 +123,6 @@ final class MonitoringController extends Controller
             [(int) $id]
         );
         $securityFindingsTotal = (int) Database::value('SELECT COUNT(*) FROM security_findings WHERE installation_id = ?', [(int) $id]);
-        try {
-            $backupRequests = ClientBackupService::history((int) $id, 20);
-        } catch (\Throwable $e) {
-            error_log('Backup request history failed: ' . $e->getMessage());
-            $backupRequests = [];
-        }
         $secret = $_SESSION['installation_secret'][(int) $id] ?? null;
         unset($_SESSION['installation_secret'][(int) $id]);
 
@@ -153,8 +146,6 @@ final class MonitoringController extends Controller
             'securitySeverities' => SecurityDiagnosticsService::SEVERITIES,
             'securityStatuses' => SecurityDiagnosticsService::STATUSES,
             'securityRiskLevels' => SecurityDiagnosticsService::RISK_LEVELS,
-            'backupRequests' => $backupRequests,
-            'backupStatuses' => ClientBackupService::STATUSES,
             'rotatedSecret' => $secret,
             'breadcrumbs' => [['label' => 'Monitoring', 'url' => url('/monitoring')], ['label' => $installation['installation_id']]],
         ]);
@@ -235,65 +226,5 @@ final class MonitoringController extends Controller
         );
         flash('success', 'Status Temuan Diperbarui', 'Status temuan keamanan berhasil disimpan.');
         redirect('/monitoring/' . $id . '#keamanan');
-    }
-
-    public function requestBackup(string $id): void
-    {
-        $this->authorize('monitoring.manage');
-        $data = $this->validateOrBack([
-            'reason' => 'nullable|max:255',
-        ], '/monitoring/' . $id . '#backup');
-        try {
-            $result = ClientBackupService::request(
-                (int) $id,
-                Auth::id(),
-                (string) ($data['reason'] ?? '')
-            );
-        } catch (\InvalidArgumentException $e) {
-            flash('error', 'Permintaan Backup Gagal', $e->getMessage());
-            redirect('/monitoring/' . $id . '#backup');
-        } catch (\Throwable $e) {
-            error_log('Backup request failed: ' . $e->getMessage());
-            flash('error', 'Permintaan Backup Gagal', 'Permintaan backup tidak dapat disimpan.');
-            redirect('/monitoring/' . $id . '#backup');
-        }
-        if (!empty($result['queued'])) {
-            $reason = trim((string) ($data['reason'] ?? ''));
-            $this->audit(
-                'installation.backup_requested',
-                'installation',
-                $id,
-                'Permintaan backup database client diantrikan' . ($reason !== '' ? ': ' . $reason : '.'),
-                ['request_id' => (int) ($result['request']['id'] ?? 0)]
-            );
-            flash('success', 'Permintaan Backup Diantrikan', (string) ($result['message'] ?? 'Client akan memprosesnya saat heartbeat berikutnya.'));
-        } else {
-            flash('info', 'Permintaan Backup Masih Aktif', (string) ($result['message'] ?? 'Tunggu client memproses permintaan yang ada.'));
-        }
-        redirect('/monitoring/' . $id . '#backup');
-    }
-
-    public function cancelBackup(string $id, string $requestId): void
-    {
-        $this->authorize('monitoring.manage');
-        try {
-            ClientBackupService::cancel((int) $id, (int) $requestId);
-        } catch (\InvalidArgumentException $e) {
-            flash('error', 'Pembatalan Backup Gagal', $e->getMessage());
-            redirect('/monitoring/' . $id . '#backup');
-        } catch (\Throwable $e) {
-            error_log('Backup cancel failed: ' . $e->getMessage());
-            flash('error', 'Pembatalan Backup Gagal', 'Permintaan backup tidak dapat dibatalkan.');
-            redirect('/monitoring/' . $id . '#backup');
-        }
-        $this->audit(
-            'installation.backup_cancelled',
-            'installation',
-            $id,
-            'Permintaan backup #' . (int) $requestId . ' dibatalkan.',
-            ['request_id' => (int) $requestId]
-        );
-        flash('success', 'Permintaan Backup Dibatalkan', 'Permintaan backup tidak akan dijalankan client.');
-        redirect('/monitoring/' . $id . '#backup');
     }
 }
