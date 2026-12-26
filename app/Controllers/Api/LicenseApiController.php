@@ -11,6 +11,7 @@ use App\Core\HttpException;
 use App\Core\Request;
 use App\Core\Response;
 use App\Core\UploadService;
+use App\Services\ClientBackupService;
 use App\Services\FeatureRegistryService;
 use App\Services\LicenseService;
 use App\Services\NotificationService;
@@ -187,12 +188,30 @@ final class LicenseApiController extends Controller
                 }
             }
         }
+        $backupLastAtRaw = trim((string) ($this->request->input('backup_last_at', '') ?? ''));
+        $backupLastAt = null;
+        if ($backupLastAtRaw !== '') {
+            $backupTimestamp = strtotime($backupLastAtRaw);
+            if ($backupTimestamp !== false && $backupTimestamp > 0) {
+                $backupLastAt = date('Y-m-d H:i:s', $backupTimestamp);
+            }
+        }
+        $backupLastSizeMb = $this->nullableNumber('backup_last_size_mb');
+        $backupCountRaw = $this->request->input('backup_count', null);
+        $backupCount = ($backupCountRaw !== null && $backupCountRaw !== '' && is_numeric($backupCountRaw))
+            ? max(0, min(10000, (int) $backupCountRaw))
+            : null;
+        $backupAutoEnabled = $this->nullableBool('backup_auto_enabled');
         $payload = [
             'app_version' => $this->nullableString('app_version', 30),
             'php_version' => $this->nullableString('php_version', 30),
             'storage_used_mb' => $this->nullableNumber('storage_used_mb'),
             'storage_limit_mb' => $this->nullableNumber('storage_limit_mb'),
             'backup_status' => $this->nullableEnum('backup_status', ['ok', 'failed', 'unknown']),
+            'backup_last_at' => $backupLastAt,
+            'backup_last_size_mb' => $backupLastSizeMb,
+            'backup_count' => $backupCount,
+            'backup_auto_enabled' => $backupAutoEnabled,
             'update_status' => $this->nullableString('update_status', 30),
             'domain' => $this->nullableString('domain', 191),
         ];
@@ -204,6 +223,10 @@ final class LicenseApiController extends Controller
             'storage_used_mb' => $payload['storage_used_mb'],
             'storage_limit_mb' => $payload['storage_limit_mb'],
             'backup_status' => $payload['backup_status'],
+            'backup_last_at' => $payload['backup_last_at'],
+            'backup_last_size_mb' => $payload['backup_last_size_mb'],
+            'backup_count' => $payload['backup_count'],
+            'backup_auto_enabled' => $backupAutoEnabled === null ? null : ($backupAutoEnabled ? 1 : 0),
             'last_update_status' => $payload['update_status'],
             'last_seen_at' => $now,
             'updated_at' => $now,
@@ -224,6 +247,10 @@ final class LicenseApiController extends Controller
                 'storage_used_mb' => $payload['storage_used_mb'],
                 'storage_limit_mb' => $payload['storage_limit_mb'],
                 'backup_status' => $payload['backup_status'],
+                'backup_last_at' => $payload['backup_last_at'],
+                'backup_last_size_mb' => $payload['backup_last_size_mb'],
+                'backup_count' => $payload['backup_count'],
+                'backup_auto_enabled' => $backupAutoEnabled === null ? null : ($backupAutoEnabled ? 1 : 0),
                 'license_status' => $license['status'] ?? null,
                 'update_status' => $payload['update_status'],
                 'domain' => $payload['domain'] ?? $installation['domain'],
@@ -233,6 +260,16 @@ final class LicenseApiController extends Controller
             ]);
             $recorded = true;
         }
+
+        // Permintaan backup dari Superadmin dikirim melalui respons heartbeat bertanda tangan.
+        // Klien mengeksekusi backup lokal lalu melapor status/metadata; isi DB tidak diunggah.
+        $backupRequest = null;
+        try {
+            $backupRequest = ClientBackupService::claimNext((int) $installation['id']);
+        } catch (\Throwable $e) {
+            error_log('Client backup claim failed: ' . $e->getMessage());
+        }
+
         ApiGuard::signedJson([
             'success' => true,
             'message' => $recorded ? 'Heartbeat diterima.' : 'Heartbeat diterima. Metadata tidak disimpan karena pelanggan belum memberi persetujuan monitoring.',
@@ -240,7 +277,34 @@ final class LicenseApiController extends Controller
                 'received_at' => $now,
                 'monitoring_consent' => $effectiveConsent,
                 'recorded' => $recorded,
+                'backup_request' => $backupRequest,
             ],
+        ], $auth['secret']);
+    }
+
+    public function backupReport(): void
+    {
+        $auth = ApiGuard::authenticate($this->request);
+        try {
+            $result = ClientBackupService::recordReport((int) $auth['installation']['id'], $this->request->all());
+        } catch (\InvalidArgumentException $e) {
+            ApiGuard::signedJson([
+                'success' => false,
+                'code' => 'invalid_backup_report',
+                'message' => $e->getMessage(),
+            ], $auth['secret'], 422);
+        } catch (\Throwable $e) {
+            error_log('Client backup report failed: ' . $e->getMessage());
+            ApiGuard::signedJson([
+                'success' => false,
+                'code' => 'backup_report_failed',
+                'message' => 'Laporan backup gagal diproses.',
+            ], $auth['secret'], 500);
+        }
+        ApiGuard::signedJson([
+            'success' => true,
+            'message' => !empty($result['duplicate']) ? 'Laporan backup sudah pernah diterima.' : 'Laporan backup diterima.',
+            'data' => $result,
         ], $auth['secret']);
     }
 

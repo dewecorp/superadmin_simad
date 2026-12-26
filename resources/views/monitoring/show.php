@@ -35,8 +35,153 @@ $canManage = Auth::can('monitoring.manage');
     <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Terakhir terlihat</p><p class="mt-1.5 text-sm font-semibold text-slate-900"><?= e(ago($installation['last_seen_at'])) ?></p><p class="text-[10px] text-slate-400"><?= e($installation['last_seen_at'] ? datetime_id($installation['last_seen_at']) : 'Belum ada heartbeat') ?></p></div>
     <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Versi aplikasi</p><p class="mt-1.5 text-sm font-semibold text-slate-900"><?= e($installation['app_version'] ?: '—') ?></p><p class="text-[10px] text-slate-400">PHP <?= e($installation['php_version'] ?: '—') ?></p></div>
     <div class="rounded-2xl border border-slate-200 bg-sky-50/60 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Penyimpanan</p><p class="mt-1.5 text-sm font-semibold text-slate-900"><?= $installation['storage_used_mb'] !== null ? number_format((float) $installation['storage_used_mb'] / 1024, 2, ',', '.') . ' GB' : '—' ?></p><p class="text-[10px] text-slate-400"><?= $installation['storage_limit_mb'] ? 'Batas ' . number_format((float) $installation['storage_limit_mb'] / 1024, 1, ',', '.') . ' GB' : 'Tanpa batas' ?></p></div>
-    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Persetujuan monitoring</p><p class="mt-1.5 text-sm font-semibold <?= $installation['monitoring_consent'] ? 'text-emerald-600' : 'text-amber-600' ?>"><?= $installation['monitoring_consent'] ? 'Disetujui' : 'Belum disetujui' ?></p><p class="text-[10px] text-slate-400">Hanya metadata, tanpa konten</p></div>
+    <div class="rounded-2xl border border-slate-200 bg-amber-50/70 p-4 shadow-card"><p class="text-[10px] uppercase tracking-wide text-slate-500">Persetujuan monitoring</p><p class="mt-1.5 text-sm font-semibold <?= $installation['monitoring_consent'] ? 'text-emerald-600' : 'text-amber-600' ?>"><?= $installation['monitoring_consent'] ? 'Disetujui' : 'Belum disetujui' ?></p><p class="text-[10px] text-slate-400">Operasional &amp; diagnosa keamanan</p></div>
 </div>
+
+<?php
+$latestSecurityCounts = [];
+if ($latestSecurityScan && !empty($latestSecurityScan['counts_json'])) {
+    $decodedCounts = json_decode((string) $latestSecurityScan['counts_json'], true);
+    if (is_array($decodedCounts)) $latestSecurityCounts = $decodedCounts;
+}
+$latestSecurityMeta = [];
+if ($latestSecurityScan && !empty($latestSecurityScan['meta_json'])) {
+    $decodedMeta = json_decode((string) $latestSecurityScan['meta_json'], true);
+    if (is_array($decodedMeta)) $latestSecurityMeta = $decodedMeta;
+}
+$openSecurityCount = 0;
+$ackSecurityCount = 0;
+foreach ($securityFindings as $findingRow) {
+    if ($findingRow['status'] === 'open') $openSecurityCount++;
+    if ($findingRow['status'] === 'acknowledged') $ackSecurityCount++;
+}
+$securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecurityScan['risk_level'] ?? ''));
+?>
+<section id="keamanan" class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-900"><i data-lucide="shield-check" class="h-4 w-4 text-navy-700"></i> Diagnosa Keamanan</h2>
+            <p class="mt-1 text-[11px] text-slate-400">Pengunjung mencurigakan, aktivitas mencurigakan, kerentanan, malware, backdoor, dan integritas file. Dilaporkan agen SIMAD bertanda tangan.</p>
+        </div>
+        <?php if ($securityRisk !== ''): ?><?= badge($securityRisk, $securityRiskLevels[$securityRisk] ?? status_label($securityRisk)) ?><?php endif; ?>
+    </div>
+
+    <?php if (!$latestSecurityScan): ?>
+        <p class="mt-4 rounded-xl bg-slate-50 p-4 text-[11px] leading-relaxed text-slate-500">Belum ada laporan diagnosa keamanan. Di SIMAD, buka <strong>Lisensi &amp; Aktivasi</strong>, aktifkan persetujuan monitoring, lalu jalankan <strong>Diagnosa Keamanan</strong> atau jadwalkan <code>php scripts/security_scan.php</code>.</p>
+    <?php else: ?>
+    <div class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Skor keamanan</p>
+            <p class="mt-1 text-lg font-semibold <?= (int) $latestSecurityScan['score'] >= 80 ? 'text-emerald-600' : ((int) $latestSecurityScan['score'] >= 50 ? 'text-amber-600' : 'text-rose-600') ?>"><?= (int) $latestSecurityScan['score'] ?>/100</p>
+            <p class="text-[10px] text-slate-400">Risiko <?= e($securityRiskLevels[(string) $latestSecurityScan['risk_level']] ?? status_label((string) $latestSecurityScan['risk_level'])) ?></p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Pemindaian terakhir</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= e(datetime_id($latestSecurityScan['received_at'])) ?></p>
+            <p class="text-[10px] text-slate-400"><?= e(ago($latestSecurityScan['received_at'])) ?> &middot; agen <?= e($latestSecurityScan['agent_version'] ?: '-') ?></p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Temuan terbuka</p>
+            <p class="mt-1 text-lg font-semibold <?= $openSecurityCount > 0 ? 'text-rose-600' : 'text-emerald-600' ?>"><?= $openSecurityCount ?></p>
+            <p class="text-[10px] text-slate-400"><?= $ackSecurityCount ?> diketahui &middot; <?= (int) $latestSecurityScan['findings_count'] ?> pada scan terakhir</p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Cakupan scan</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= (int) ($latestSecurityMeta['scanned_files'] ?? 0) ?> file PHP</p>
+            <p class="text-[10px] text-slate-400"><?= (int) ($latestSecurityMeta['log_lines'] ?? 0) ?> baris log &middot; PHP <?= e($latestSecurityScan['php_version'] ?: '-') ?></p>
+        </div>
+    </div>
+
+    <div class="mt-3 flex flex-wrap gap-2">
+        <?php foreach ($securityCategories as $categoryKey => $categoryLabel): ?>
+            <?php $categoryCount = (int) ($latestSecurityCounts['by_category'][$categoryKey] ?? 0); ?>
+            <span class="inline-flex items-center gap-1.5 rounded-full border <?= $categoryCount > 0 ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-slate-200 bg-slate-50 text-slate-500' ?> px-2.5 py-1 text-[10px] font-medium">
+                <?= e($categoryLabel) ?> <span class="font-semibold"><?= $categoryCount ?></span>
+            </span>
+        <?php endforeach; ?>
+    </div>
+
+    <?php if ($openSecurityCount > 0 || $securityFindings): ?>
+    <div class="mt-4 overflow-x-auto border-t border-slate-100 pt-4">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-semibold text-slate-700">Daftar Temuan</h3>
+            <p class="text-[10px] text-slate-400"><?= count($securityFindings) ?> terbaru dari <?= $securityFindingsTotal ?> total</p>
+        </div>
+        <table class="w-full min-w-[1080px] text-left text-xs">
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-10 py-2">No</th><th class="py-2">Kategori</th><th class="py-2">Tingkat</th><th class="py-2">Temuan</th><th class="py-2">Aktor / IP</th><th class="py-2">Waktu</th><th class="py-2">Status</th><?php if ($canManage): ?><th class="py-2 text-right">Tindakan</th><?php endif; ?></tr></thead>
+            <tbody class="divide-y divide-slate-50">
+            <?php foreach ($securityFindings as $fIndex => $finding): ?>
+                <tr class="align-top">
+                    <td class="py-2.5 text-slate-400"><?= $fIndex + 1 ?></td>
+                    <td class="py-2.5 text-[11px] text-slate-600"><?= e($securityCategories[$finding['category']] ?? ucfirst((string) $finding['category'])) ?></td>
+                    <td class="py-2.5"><?= badge((string) $finding['severity'], $securitySeverities[$finding['severity']] ?? null) ?></td>
+                    <td class="max-w-[360px] py-2.5">
+                        <p class="font-medium text-slate-800"><?= e($finding['title']) ?></p>
+                        <?php if (!empty($finding['location'])): ?><p class="mt-0.5 break-all font-mono text-[10px] text-slate-500"><?= e($finding['location']) ?></p><?php endif; ?>
+                        <?php if (!empty($finding['description']) || !empty($finding['evidence'])): ?>
+                        <details class="mt-1 text-[10px] text-slate-500">
+                            <summary class="cursor-pointer text-navy-700">Detail temuan</summary>
+                            <?php if (!empty($finding['description'])): ?><p class="mt-1 leading-relaxed"><?= nl2br(e($finding['description'])) ?></p><?php endif; ?>
+                            <?php if (!empty($finding['evidence'])): ?><pre class="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-slate-50 p-2 font-mono text-[10px] text-slate-600"><?= e($finding['evidence']) ?></pre><?php endif; ?>
+                        </details>
+                        <?php endif; ?>
+                        <p class="mt-1 text-[10px] text-slate-400"><?= (int) $finding['occurrences'] ?>x terdeteksi &middot; pertama <?= e(datetime_id($finding['first_seen_at'])) ?></p>
+                    </td>
+                    <td class="py-2.5 text-[10px] text-slate-500">
+                        <?php if (!empty($finding['actor'])): ?><p><?= e($finding['actor']) ?></p><?php endif; ?>
+                        <?php if (!empty($finding['ip_address'])): ?><p class="font-mono"><?= e($finding['ip_address']) ?></p><?php endif; ?>
+                    </td>
+                    <td class="py-2.5 text-[10px] text-slate-500">
+                        <p><?= e(datetime_id($finding['occurred_at'] ?: $finding['last_seen_at'])) ?></p>
+                        <p class="text-slate-400"><?= e(ago($finding['occurred_at'] ?: $finding['last_seen_at'])) ?></p>
+                    </td>
+                    <td class="py-2.5"><?= badge((string) $finding['status'], $securityStatuses[$finding['status']] ?? null) ?></td>
+                    <?php if ($canManage): ?>
+                    <td class="py-2.5 text-right">
+                        <form action="<?= e(url('/monitoring/' . $installation['id'] . '/security-findings/' . $finding['id'] . '/status')) ?>" method="post" class="flex flex-wrap items-center justify-end gap-1.5">
+                            <?= csrf_field() ?>
+                            <select name="status" class="rounded-lg border border-slate-200 px-2 py-1 text-[10px]">
+                                <?php foreach ($securityStatuses as $statusKey => $statusLabel): ?>
+                                    <option value="<?= e($statusKey) ?>" <?= selected($finding['status'], $statusKey) ?>><?= e($statusLabel) ?></option>
+                                <?php endforeach; ?>
+                            </select>
+                            <input type="text" name="note" value="<?= e($finding['resolution_note'] ?? '') ?>" maxlength="500" placeholder="Catatan" class="w-28 rounded-lg border border-slate-200 px-2 py-1 text-[10px]">
+                            <button class="rounded-lg bg-navy-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-navy-800">Simpan</button>
+                        </form>
+                    </td>
+                    <?php endif; ?>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
+
+    <?php if (count($securityScans) > 1): ?>
+    <div class="mt-4 border-t border-slate-100 pt-3">
+        <h3 class="mb-2 text-xs font-semibold text-slate-700">Riwayat Scan Keamanan</h3>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[620px] text-left text-[11px]">
+                <thead class="text-[10px] uppercase text-slate-400"><tr><th class="py-1.5">Waktu</th><th class="py-1.5">Risiko</th><th class="py-1.5">Skor</th><th class="py-1.5">Temuan</th><th class="py-1.5">Agen</th><th class="py-1.5">Versi</th><th class="py-1.5">Durasi</th></tr></thead>
+                <tbody class="divide-y divide-slate-50">
+                <?php foreach ($securityScans as $scan): ?>
+                    <tr>
+                        <td class="py-1.5 text-slate-500"><?= e(datetime_id($scan['received_at'])) ?></td>
+                        <td class="py-1.5"><?= badge((string) $scan['risk_level'], $securityRiskLevels[$scan['risk_level']] ?? null) ?></td>
+                        <td class="py-1.5 text-slate-600"><?= (int) $scan['score'] ?></td>
+                        <td class="py-1.5 text-slate-600"><?= (int) $scan['findings_count'] ?></td>
+                        <td class="py-1.5 text-slate-500"><?= e($scan['agent_version'] ?: '-') ?></td>
+                        <td class="py-1.5 text-slate-500"><?= e($scan['app_version'] ?: '-') ?></td>
+                        <td class="py-1.5 text-slate-500"><?= $scan['scan_started_at'] && $scan['scan_finished_at'] ? max(0, strtotime((string) $scan['scan_finished_at']) - strtotime((string) $scan['scan_started_at'])) . 's' : '-' ?></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <?php endif; ?>
+    <?php endif; ?>
+</section>
 
 <section class="mt-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
     <div class="flex flex-wrap items-start justify-between gap-3">
@@ -163,6 +308,12 @@ $canManage = Auth::can('monitoring.manage');
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Domain</dt><dd class="text-right text-slate-600"><?= e($installation['domain']) ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Fingerprint</dt><dd class="max-w-[60%] truncate text-right font-mono text-[10px] text-slate-600"><?= e($installation['fingerprint'] ?: '—') ?></dd></div>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Backup</dt><dd class="text-right text-slate-600"><?= e($installation['backup_status'] ? ucfirst($installation['backup_status']) : 'Tidak diketahui') ?></dd></div>
+            <?php if (!empty($installation['backup_last_at'])): ?>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Backup terakhir</dt><dd class="text-right text-slate-600"><?= e(datetime_id($installation['backup_last_at'])) ?><br><span class="text-[10px] text-slate-400"><?= e(number_format((float) ($installation['backup_last_size_mb'] ?? 0), 2, ',', '.')) ?> MB &middot; <?= (int) ($installation['backup_count'] ?? 0) ?> file</span></dd></div>
+            <?php endif; ?>
+            <?php if ($installation['backup_auto_enabled'] !== null): ?>
+            <div class="flex justify-between gap-3"><dt class="text-slate-400">Backup otomatis</dt><dd class="text-right text-slate-600"><?= !empty($installation['backup_auto_enabled']) ? 'Aktif' : 'Nonaktif' ?></dd></div>
+            <?php endif; ?>
             <div class="flex justify-between gap-3"><dt class="text-slate-400">Secret dirotasi</dt><dd class="text-right text-slate-600"><?= e($installation['api_secret_rotated_at'] ? datetime_id($installation['api_secret_rotated_at']) : '—') ?></dd></div>
         </dl>
         <?php if (!$installation['monitoring_consent']): ?><div class="mt-4 rounded-xl bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-800">Pelanggan belum memberikan persetujuan monitoring. Data heartbeat hanya ditampilkan bila pelanggan mengaktifkannya.</div><?php endif; ?>
@@ -221,7 +372,12 @@ $canManage = Auth::can('monitoring.manage');
                     <td class="px-5 py-3 text-slate-600"><?= e($heartbeat['app_version'] ?: '—') ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['php_version'] ?: '—') ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= $heartbeat['storage_used_mb'] !== null ? number_format((float) $heartbeat['storage_used_mb'], 0, ',', '.') . ' MB' : '—' ?></td>
-                    <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['backup_status'] ? ucfirst($heartbeat['backup_status']) : '—') ?></td>
+                    <td class="px-5 py-3 text-slate-500">
+                        <?= e($heartbeat['backup_status'] ? ucfirst($heartbeat['backup_status']) : '-') ?>
+                        <?php if (!empty($heartbeat['backup_last_at'])): ?>
+                            <div class="text-[10px] text-slate-400"><?= e(datetime_id($heartbeat['backup_last_at'])) ?> &middot; <?= e(number_format((float) ($heartbeat['backup_last_size_mb'] ?? 0), 2, ',', '.')) ?> MB &middot; <?= (int) ($heartbeat['backup_count'] ?? 0) ?> file</div>
+                        <?php endif; ?>
+                    </td>
                     <td class="px-5 py-3"><?= $heartbeat['license_status'] ? badge((string) $heartbeat['license_status']) : '—' ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['update_status'] ? ucfirst($heartbeat['update_status']) : '—') ?></td>
                     <td class="px-5 py-3 font-mono text-[10px] text-slate-400"><?= e($heartbeat['ip_address'] ?: '-') ?></td>
@@ -231,6 +387,114 @@ $canManage = Auth::can('monitoring.manage');
         </table>
     </div>
     <?php endif; ?>
+</section>
+
+<?php
+$backupRequestRows = $backupRequests ?? [];
+$backupStatusLabels = $backupStatuses ?? [];
+$activeBackupRequest = null;
+foreach ($backupRequestRows as $backupRow) {
+    if (in_array((string) ($backupRow['status'] ?? ''), ['pending', 'delivered'], true)) {
+        $activeBackupRequest = $backupRow;
+        break;
+    }
+}
+?>
+<section id="backup" class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">
+    <div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+        <div>
+            <h2 class="flex items-center gap-2 text-sm font-semibold text-slate-900"><i data-lucide="database-backup" class="h-4 w-4 text-navy-700"></i> Backup Database Client</h2>
+            <p class="mt-1 text-[11px] text-slate-400">Dua arah: client menjalankan backup lokal otomatis, Superadmin dapat meminta backup saat dibutuhkan. File backup tetap di server client; Superadmin hanya menerima status dan metadata.</p>
+        </div>
+        <?= badge((string) ($installation['backup_status'] ?? 'unknown'), $installation['backup_status'] ? ucfirst((string) $installation['backup_status']) : 'Tidak diketahui') ?>
+    </div>
+    <div class="grid gap-3 p-5 sm:grid-cols-3">
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Backup lokal terakhir</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= e($installation['backup_last_at'] ? datetime_id($installation['backup_last_at']) : 'Belum ada laporan') ?></p>
+            <p class="text-[10px] text-slate-400"><?= e($installation['backup_last_at'] ? ago($installation['backup_last_at']) : 'Dilaporkan lewat heartbeat') ?></p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Ukuran file terakhir</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= $installation['backup_last_size_mb'] !== null ? e(number_format((float) $installation['backup_last_size_mb'], 2, ',', '.')) . ' MB' : 'Belum ada data' ?></p>
+            <p class="text-[10px] text-slate-400">File disimpan di folder backup client</p>
+        </div>
+        <div class="rounded-xl border border-slate-100 bg-slate-50/70 p-3">
+            <p class="text-[10px] uppercase tracking-wide text-slate-500">Jumlah &amp; jadwal</p>
+            <p class="mt-1 text-xs font-semibold text-slate-800"><?= (int) ($installation['backup_count'] ?? 0) ?> file &middot; <?= $installation['backup_auto_enabled'] !== null ? (!empty($installation['backup_auto_enabled']) ? 'Otomatis aktif' : 'Otomatis nonaktif') : 'Status otomatis belum dilaporkan' ?></p>
+            <p class="text-[10px] text-slate-400">Retensi dan interval diatur di client</p>
+        </div>
+    </div>
+    <?php if ($canManage): ?>
+    <div class="border-t border-slate-100 px-5 py-4">
+        <?php if ($installation['status'] !== 'active'): ?>
+            <p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Permintaan backup hanya dapat dikirim ke instalasi berstatus aktif.</p>
+        <?php elseif ($activeBackupRequest): ?>
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+                <div class="text-[11px] leading-relaxed text-amber-900">
+                    Permintaan <strong>#<?= (int) $activeBackupRequest['id'] ?></strong> sedang aktif (<?= e((string) ($backupStatusLabels[$activeBackupRequest['status']] ?? status_label((string) $activeBackupRequest['status']))) ?>).
+                    <?= !empty($activeBackupRequest['reason']) ? ' Alasan: ' . e((string) $activeBackupRequest['reason']) : '' ?>
+                </div>
+                <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-requests/' . (int) $activeBackupRequest['id'] . '/cancel')) ?>" method="post" data-confirm="Batalkan permintaan backup aktif ini?" data-confirm-title="Batalkan Permintaan Backup">
+                    <?= csrf_field() ?>
+                    <button class="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100">Batalkan permintaan</button>
+                </form>
+            </div>
+        <?php else: ?>
+            <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-request')) ?>" method="post" class="grid gap-3 lg:grid-cols-[1fr_auto] lg:items-end">
+                <?= csrf_field() ?>
+                <div>
+                    <label for="backup-reason" class="mb-1.5 block text-xs font-medium text-slate-700">Alasan permintaan backup (opsional)</label>
+                    <input id="backup-reason" name="reason" type="text" maxlength="255" placeholder="Contoh: sebelum migrasi / investigasi insiden" class="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm">
+                    <p class="mt-1 text-[10px] text-slate-400">Client akan membuat backup pada heartbeat bertanda tangan berikutnya. File tidak diunduh ke Superadmin.</p>
+                </div>
+                <button class="rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white hover:bg-navy-800"><i data-lucide="database-backup" class="mr-1.5 inline h-3.5 w-3.5"></i>Minta Backup Client</button>
+            </form>
+        <?php endif; ?>
+    </div>
+    <?php endif; ?>
+    <div class="border-t border-slate-100 px-5 py-4">
+        <h3 class="mb-3 text-xs font-semibold text-slate-700">Riwayat Permintaan Backup</h3>
+        <?php if (!$backupRequestRows): ?>
+            <p class="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500">Belum ada permintaan backup dari Superadmin. Backup otomatis client tetap berjalan sesuai jadwal lokal dan dilaporkan melalui heartbeat.</p>
+        <?php else: ?>
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[860px] text-left text-xs">
+                <thead class="text-[10px] uppercase text-slate-400">
+                    <tr><th class="w-10 py-2">No</th><th class="py-2">Diminta</th><th class="py-2">Oleh</th><th class="py-2">Alasan</th><th class="py-2">Status</th><th class="py-2">Hasil</th><th class="py-2">Selesai</th><th class="py-2 text-right">Aksi</th></tr>
+                </thead>
+                <tbody class="divide-y divide-slate-50">
+                <?php foreach ($backupRequestRows as $index => $backupRow): ?>
+                    <tr class="align-top">
+                        <td class="py-2.5 text-slate-400"><?= $index + 1 ?></td>
+                        <td class="py-2.5 text-slate-500"><?= e(datetime_id($backupRow['requested_at'])) ?><div class="text-[10px] text-slate-400"><?= e(ago($backupRow['requested_at'])) ?></div></td>
+                        <td class="py-2.5 text-slate-500"><?= e($backupRow['admin_name'] ?: 'Sistem') ?></td>
+                        <td class="max-w-[220px] py-2.5 text-[11px] text-slate-600"><?= e($backupRow['reason'] ?: '-') ?></td>
+                        <td class="py-2.5"><?= badge((string) $backupRow['status'], $backupStatusLabels[$backupRow['status']] ?? null) ?></td>
+                        <td class="py-2.5 text-[10px] text-slate-500">
+                            <?php if (!empty($backupRow['backup_file'])): ?>
+                                <p class="break-all font-mono text-slate-700"><?= e($backupRow['backup_file']) ?></p>
+                                <p><?= e(number_format((float) ($backupRow['backup_size_mb'] ?? 0), 2, ',', '.')) ?> MB<?= !empty($backupRow['backup_method']) ? ' &middot; ' . e($backupRow['backup_method']) : '' ?><?= !empty($backupRow['backup_duration_ms']) ? ' &middot; ' . e(number_format((int) $backupRow['backup_duration_ms'] / 1000, 1, ',', '.')) . ' dtk' : '' ?></p>
+                            <?php endif; ?>
+                            <?php if (!empty($backupRow['error_message'])): ?><p class="break-words text-rose-600"><?= e($backupRow['error_message']) ?></p><?php endif; ?>
+                            <?php if (empty($backupRow['backup_file']) && empty($backupRow['error_message'])): ?>-<?php endif; ?>
+                        </td>
+                        <td class="py-2.5 text-[10px] text-slate-500"><?= e(!empty($backupRow['finished_at']) ? datetime_id($backupRow['finished_at']) : '-') ?><?php if (!empty($backupRow['delivered_at'])): ?><div class="text-slate-400">Diterima <?= e(datetime_id($backupRow['delivered_at'])) ?></div><?php endif; ?></td>
+                        <td class="py-2.5 text-right">
+                            <?php if ($canManage && in_array((string) $backupRow['status'], ['pending', 'delivered'], true)): ?>
+                                <form action="<?= e(url('/monitoring/' . $installation['id'] . '/backup-requests/' . (int) $backupRow['id'] . '/cancel')) ?>" method="post" data-confirm="Batalkan permintaan backup ini?" data-confirm-title="Batalkan Permintaan Backup">
+                                    <?= csrf_field() ?>
+                                    <button class="rounded-lg border border-slate-200 px-2.5 py-1 text-[10px] font-semibold text-slate-600 hover:bg-slate-50">Batalkan</button>
+                                </form>
+                            <?php else: ?>-<?php endif; ?>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+        <?php endif; ?>
+    </div>
 </section>
 
 <section class="mt-5 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-card">

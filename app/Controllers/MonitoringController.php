@@ -8,7 +8,9 @@ use App\Core\ApiGuard;
 use App\Core\Auth;
 use App\Core\Controller;
 use App\Core\Database;
+use App\Services\ClientBackupService;
 use App\Services\LicenseService;
+use App\Services\SecurityDiagnosticsService;
 use App\Services\SimadProfileService;
 use App\Services\UpdateService;
 
@@ -56,6 +58,8 @@ final class MonitoringController extends Controller
             'online' => (int) Database::value("SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND last_seen_at >= DATE_SUB(NOW(), INTERVAL 48 HOUR)"),
             'consent' => (int) Database::value('SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND monitoring_consent = 1'),
             'no_consent' => (int) Database::value('SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND monitoring_consent = 0'),
+            'security_high' => (int) Database::value("SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND security_risk_level IN ('critical','high')"),
+            'security_open' => (int) Database::value('SELECT COALESCE(SUM(security_open_findings), 0) FROM installations WHERE deleted_at IS NULL'),
         ];
         $this->view('monitoring/index', [
             'title' => 'Monitoring Instalasi',
@@ -106,6 +110,26 @@ final class MonitoringController extends Controller
             'SELECT * FROM simad_update_clients WHERE installation_id = ? ORDER BY id DESC LIMIT 30',
             [(int) $id]
         );
+        $securityScans = Database::fetchAll(
+            'SELECT * FROM security_scans WHERE installation_id = ? ORDER BY id DESC LIMIT 10',
+            [(int) $id]
+        );
+        $latestSecurityScan = $securityScans[0] ?? null;
+        $securityFindings = Database::fetchAll(
+            "SELECT * FROM security_findings WHERE installation_id = ?
+             ORDER BY FIELD(status, 'open', 'acknowledged', 'resolved', 'false_positive'),
+                      FIELD(severity, 'critical', 'high', 'medium', 'low', 'info'),
+                      last_seen_at DESC
+             LIMIT 200",
+            [(int) $id]
+        );
+        $securityFindingsTotal = (int) Database::value('SELECT COUNT(*) FROM security_findings WHERE installation_id = ?', [(int) $id]);
+        try {
+            $backupRequests = ClientBackupService::history((int) $id, 20);
+        } catch (\Throwable $e) {
+            error_log('Backup request history failed: ' . $e->getMessage());
+            $backupRequests = [];
+        }
         $secret = $_SESSION['installation_secret'][(int) $id] ?? null;
         unset($_SESSION['installation_secret'][(int) $id]);
 
@@ -121,6 +145,16 @@ final class MonitoringController extends Controller
             'policyHistories' => $policyHistories,
             'publishedReleases' => $publishedReleases,
             'clientEvents' => $clientEvents,
+            'securityScans' => $securityScans,
+            'latestSecurityScan' => $latestSecurityScan,
+            'securityFindings' => $securityFindings,
+            'securityFindingsTotal' => $securityFindingsTotal,
+            'securityCategories' => SecurityDiagnosticsService::CATEGORIES,
+            'securitySeverities' => SecurityDiagnosticsService::SEVERITIES,
+            'securityStatuses' => SecurityDiagnosticsService::STATUSES,
+            'securityRiskLevels' => SecurityDiagnosticsService::RISK_LEVELS,
+            'backupRequests' => $backupRequests,
+            'backupStatuses' => ClientBackupService::STATUSES,
             'rotatedSecret' => $secret,
             'breadcrumbs' => [['label' => 'Monitoring', 'url' => url('/monitoring')], ['label' => $installation['installation_id']]],
         ]);
@@ -170,5 +204,96 @@ final class MonitoringController extends Controller
         $this->audit('installation.secret_rotated', 'installation', $id, 'API secret instalasi dirotasi');
         flash('success', 'API Secret Dirotasi', 'Secret lama langsung tidak berlaku. Salin secret baru dari halaman ini.');
         redirect('/monitoring/' . $id);
+    }
+
+    public function updateSecurityFinding(string $id, string $findingId): void
+    {
+        $this->authorize('monitoring.manage');
+        $installation = Database::fetch('SELECT id FROM installations WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
+        $data = $this->validateOrBack([
+            'status' => 'required|in:open,acknowledged,resolved,false_positive',
+            'note' => 'nullable|max:500',
+        ], '/monitoring/' . $id . '#keamanan');
+        try {
+            SecurityDiagnosticsService::updateFindingStatus(
+                (int) $id,
+                (int) $findingId,
+                (string) $data['status'],
+                isset($data['note']) ? (string) $data['note'] : null,
+                Auth::id()
+            );
+        } catch (\InvalidArgumentException $e) {
+            flash('error', 'Status Temuan Gagal Diubah', $e->getMessage());
+            redirect('/monitoring/' . $id . '#keamanan');
+        }
+        $this->audit(
+            'security.finding_status_changed',
+            'security_finding',
+            (string) $findingId,
+            'Status temuan keamanan menjadi ' . $data['status']
+        );
+        flash('success', 'Status Temuan Diperbarui', 'Status temuan keamanan berhasil disimpan.');
+        redirect('/monitoring/' . $id . '#keamanan');
+    }
+
+    public function requestBackup(string $id): void
+    {
+        $this->authorize('monitoring.manage');
+        $data = $this->validateOrBack([
+            'reason' => 'nullable|max:255',
+        ], '/monitoring/' . $id . '#backup');
+        try {
+            $result = ClientBackupService::request(
+                (int) $id,
+                Auth::id(),
+                (string) ($data['reason'] ?? '')
+            );
+        } catch (\InvalidArgumentException $e) {
+            flash('error', 'Permintaan Backup Gagal', $e->getMessage());
+            redirect('/monitoring/' . $id . '#backup');
+        } catch (\Throwable $e) {
+            error_log('Backup request failed: ' . $e->getMessage());
+            flash('error', 'Permintaan Backup Gagal', 'Permintaan backup tidak dapat disimpan.');
+            redirect('/monitoring/' . $id . '#backup');
+        }
+        if (!empty($result['queued'])) {
+            $reason = trim((string) ($data['reason'] ?? ''));
+            $this->audit(
+                'installation.backup_requested',
+                'installation',
+                $id,
+                'Permintaan backup database client diantrikan' . ($reason !== '' ? ': ' . $reason : '.'),
+                ['request_id' => (int) ($result['request']['id'] ?? 0)]
+            );
+            flash('success', 'Permintaan Backup Diantrikan', (string) ($result['message'] ?? 'Client akan memprosesnya saat heartbeat berikutnya.'));
+        } else {
+            flash('info', 'Permintaan Backup Masih Aktif', (string) ($result['message'] ?? 'Tunggu client memproses permintaan yang ada.'));
+        }
+        redirect('/monitoring/' . $id . '#backup');
+    }
+
+    public function cancelBackup(string $id, string $requestId): void
+    {
+        $this->authorize('monitoring.manage');
+        try {
+            ClientBackupService::cancel((int) $id, (int) $requestId);
+        } catch (\InvalidArgumentException $e) {
+            flash('error', 'Pembatalan Backup Gagal', $e->getMessage());
+            redirect('/monitoring/' . $id . '#backup');
+        } catch (\Throwable $e) {
+            error_log('Backup cancel failed: ' . $e->getMessage());
+            flash('error', 'Pembatalan Backup Gagal', 'Permintaan backup tidak dapat dibatalkan.');
+            redirect('/monitoring/' . $id . '#backup');
+        }
+        $this->audit(
+            'installation.backup_cancelled',
+            'installation',
+            $id,
+            'Permintaan backup #' . (int) $requestId . ' dibatalkan.',
+            ['request_id' => (int) $requestId]
+        );
+        flash('success', 'Permintaan Backup Dibatalkan', 'Permintaan backup tidak akan dijalankan client.');
+        redirect('/monitoring/' . $id . '#backup');
     }
 }

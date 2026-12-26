@@ -153,6 +153,9 @@ $router->get('/monitoring', [MonitoringController::class, 'index'], ['auth', 'pe
 $router->get('/monitoring/{id}', [MonitoringController::class, 'show'], ['auth', 'permission:monitoring.view']);
 $router->post('/monitoring/{id}/rotate-secret', [MonitoringController::class, 'rotateSecret'], ['auth', 'permission:monitoring.manage']);
 $router->post('/monitoring/{id}/update-policy', [MonitoringController::class, 'updatePolicy'], ['auth', 'permission:monitoring.manage']);
+$router->post('/monitoring/{id}/security-findings/{findingId}/status', [MonitoringController::class, 'updateSecurityFinding'], ['auth', 'permission:monitoring.manage']);
+$router->post('/monitoring/{id}/backup-request', [MonitoringController::class, 'requestBackup'], ['auth', 'permission:monitoring.manage']);
+$router->post('/monitoring/{id}/backup-requests/{requestId}/cancel', [MonitoringController::class, 'cancelBackup'], ['auth', 'permission:monitoring.manage']);
 
 // Promotions and referrals
 $router->get('/promos', [PromoController::class, 'index'], ['auth', 'permission:promos.view']);

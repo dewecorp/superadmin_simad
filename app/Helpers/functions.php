@@ -168,10 +168,10 @@ if (!function_exists('status_class')) {
     function status_class(string $status): string
     {
         return match ($status) {
-            'active', 'paid', 'verified', 'done', 'published', 'installed', 'ok', 'converted', 'approved' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
-            'pending', 'draft', 'new', 'submitted', 'unpaid', 'waiting_verification', 'evaluating', 'in_progress', 'development', 'testing', 'renewal_due', 'waiting_customer', 'waiting_development', 'roadmap', 'downloading', 'pending_verification', 'unassigned' => 'bg-amber-50 text-amber-700 ring-amber-600/20',
-            'grace', 'high', 'urgent', 'failed', 'rejected', 'expired' => 'bg-rose-50 text-rose-700 ring-rose-600/20',
-            'suspended', 'cancelled', 'stopped', 'inactive', 'closed', 'archived', 'rolled_back' => 'bg-slate-100 text-slate-600 ring-slate-500/20',
+            'active', 'paid', 'verified', 'done', 'published', 'installed', 'ok', 'converted', 'approved', 'clean', 'resolved' => 'bg-emerald-50 text-emerald-700 ring-emerald-600/20',
+            'pending', 'draft', 'new', 'submitted', 'unpaid', 'waiting_verification', 'evaluating', 'in_progress', 'development', 'testing', 'renewal_due', 'waiting_customer', 'waiting_development', 'roadmap', 'downloading', 'pending_verification', 'unassigned', 'medium', 'open' => 'bg-amber-50 text-amber-700 ring-amber-600/20',
+            'grace', 'high', 'critical', 'urgent', 'failed', 'rejected', 'expired' => 'bg-rose-50 text-rose-700 ring-rose-600/20',
+            'suspended', 'cancelled', 'stopped', 'inactive', 'closed', 'archived', 'rolled_back', 'false_positive' => 'bg-slate-100 text-slate-600 ring-slate-500/20',
             default => 'bg-sky-50 text-sky-700 ring-sky-600/20',
         };
     }
@@ -195,6 +195,9 @@ if (!function_exists('status_label')) {
             'rolled_back' => 'Dikembalikan', 'pending_installation' => 'Menunggu Instalasi',
             'waiting' => 'Menunggu', 'converted' => 'Terkonversi', 'rewarded' => 'Diberi Insentif',
             'ok' => 'Baik', 'unknown' => 'Tidak Diketahui',
+            'critical' => 'Kritis', 'high' => 'Tinggi', 'medium' => 'Sedang', 'low' => 'Rendah',
+            'clean' => 'Bersih', 'info' => 'Info', 'open' => 'Terbuka', 'acknowledged' => 'Diketahui',
+            'resolved' => 'Selesai', 'false_positive' => 'False positive',
         ];
         return $map[$status] ?? ucwords(str_replace('_', ' ', $status));
     }

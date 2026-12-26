@@ -180,6 +180,10 @@ Body metadata operasional saja:
   "storage_used_mb": 1280.5,
   "storage_limit_mb": 10240,
   "backup_status": "ok",
+  "backup_last_at": "2026-12-26 02:00:00",
+  "backup_last_size_mb": 42.75,
+  "backup_count": 7,
+  "backup_auto_enabled": true,
   "update_status": "idle",
   "domain": "simad.madrasah.sch.id",
   "monitoring_consent": true
@@ -191,7 +195,109 @@ nilainya memperbarui persetujuan instalasi. `last_seen_at` instalasi selalu dipe
 Riwayat `installation_heartbeats` hanya disimpan jika `monitoring_consent = 1`. Tidak ada
 konten madrasah (nilai rapor, data siswa, dokumen) yang boleh dikirim.
 
-`backup_status`: `ok|failed|unknown`.
+`backup_status`: `ok|failed|unknown`. Field opsional `backup_last_at` (waktu backup sukses
+terakhir), `backup_last_size_mb`, `backup_count`, dan `backup_auto_enabled` hanya berisi
+metadata backup lokal SIMAD (bukan isi database). Field yang tidak dikirim tidak menimpa
+nilai sebelumnya. Backup berjalan dua arah: client membuat backup lokal otomatis, dan
+Superadmin dapat meminta backup tambahan dari halaman monitoring.
+
+Bila ada permintaan backup aktif dari Superadmin, respons heartbeat menyertakan
+`data.backup_request` (satu permintaan per heartbeat). Client kemudian membuat backup
+lokal dan wajib melapor ke `POST /api/v1/installation/backup-report`.
+
+### `POST /api/v1/installation/backup-report` - bertanda tangan
+
+Menerima status/metadata hasil permintaan backup Superadmin. Alias lama:
+`POST /api/v1/installations/backup-report`.
+
+```json
+{
+  "request_id": 12,
+  "status": "completed",
+  "file": "simad-db-20261226-101500-a1b2c3.sql",
+  "size_mb": 42.75,
+  "duration_ms": 1830,
+  "method": "mysqldump",
+  "backup_count": 8,
+  "auto_enabled": true,
+  "backup_at": "2026-12-26 10:15:00",
+  "message": "Backup diminta Superadmin berhasil dibuat."
+}
+```
+
+- `status` hanya `completed` atau `failed`.
+- `request_id` wajib milik instalasi yang terautentikasi.
+- Server hanya menyimpan metadata (nama file, ukuran, metode, durasi, jumlah file);
+  isi database tidak boleh diunggah dan tidak disimpan di Superadmin.
+- Status `completed` memperbarui metadata backup instalasi. `failed` menyimpan
+  `error_message` dan menandai `backup_status = failed` tanpa menghapus metadata
+  backup sukses sebelumnya.
+- Laporan duplikat bersifat idempoten; permintaan `cancelled`/`expired` ditolak `422`.
+
+### `POST /api/v1/security/report` - bertanda tangan
+
+Menerima laporan diagnosa keamanan dari agen lokal SIMAD. Alias lama:
+`POST /api/v1/installation/security-report`.
+
+Syarat:
+
+- Request wajib bertanda tangan HMAC seperti endpoint lain.
+- Instalasi harus berstatus `active` dan **`monitoring_consent = 1`** di server.
+  Tanpa persetujuan, server menolak dengan `403 monitoring_consent_required`.
+- Hanya metadata keamanan yang dikirim: kategori, tingkat, judul, lokasi
+  file/IP, aktor, waktu, dan ringkasan hitungan. Jangan pernah mengirim isi
+  dokumen, nilai rapor, data siswa, atau potongan query string sensitif.
+- Maksimal 300 temuan per laporan; teks dipotong server-side.
+
+```json
+{
+  "agent_version": "1.0.0",
+  "app_version": "1.8.0",
+  "php_version": "8.4.27",
+  "scan_started_at": "2026-12-26 10:00:00",
+  "scan_finished_at": "2026-12-26 10:00:04",
+  "checked_categories": ["vulnerability", "backdoor", "malware", "integrity", "config"],
+  "meta": {"scanned_files": 640, "log_lines": 0, "baseline_files": 640},
+  "findings": [
+    {
+      "fingerprint": "<sha256 opsional>",
+      "category": "backdoor",
+      "severity": "critical",
+      "title": "File executable ditemukan di folder uploads",
+      "description": "Folder uploads hanya boleh berisi media/dokumen.",
+      "location": "uploads/shell.php",
+      "evidence": "Cocok pola: webshell",
+      "ip_address": "203.0.113.10",
+      "actor": "admin",
+      "occurred_at": "2026-12-26 09:55:00"
+    }
+  ]
+}
+```
+
+Kategori: `visitor`, `activity`, `vulnerability`, `backdoor`, `malware`,
+`integrity`, `config`, `other`. Tingkat: `critical`, `high`, `medium`, `low`, `info`.
+
+Aturan server:
+
+- Temuan di-dedupe per `(installation_id, fingerprint)`. Fingerprint dihitung
+  dari kategori, judul, lokasi, aktor, IP, dan kunci tambahan bila klien tidak
+  mengirim `fingerprint`.
+- Temuan berulang memperbarui `last_seen_at`, `occurrences`, dan severity.
+  Temuan yang sudah `resolved` otomatis dibuka lagi bila muncul kembali.
+- Untuk kategori kondisi (`vulnerability`, `backdoor`, `malware`, `integrity`,
+  `config`) yang tercantum di `checked_categories`, temuan `open`/`acknowledged`
+  yang tidak lagi ada di laporan ditandai `resolved`.
+- `risk_level` (`critical|high|medium|low|clean`) dan `score` (0–100) dihitung
+  dari temuan laporan. Ringkasan terbaru disimpan di `installations` dan detail
+  di `security_scans` + `security_findings`.
+- Temuan baru `critical`/`high` membuat notifikasi admin dengan izin
+  `monitoring.view`.
+- Admin dengan `monitoring.manage` dapat mengubah status temuan menjadi
+  `open|acknowledged|resolved|false_positive` dari halaman detail monitoring.
+
+Respons `200` berisi ringkasan `scan_id`, `risk_level`, `score`, `counts`,
+`findings_new`, `findings_updated`, `findings_resolved`, dan `open_findings`.
 
 ### `GET /api/v1/packages` — bertanda tangan
 
