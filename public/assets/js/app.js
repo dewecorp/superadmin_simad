@@ -617,33 +617,37 @@
             });
         };
 
-        const run = () => tables.forEach((table) => {
-            if (document.body.contains(table)) buildTable(table);
+        const run = (force = false) => tables.forEach((table) => {
+            if (!document.body.contains(table)) return;
+            if (!force && table.querySelector('.rt-detail-row.is-open')) return;
+            buildTable(table);
         });
 
         run();
 
         let timer = null;
-        const schedule = () => {
+        const schedule = (force = false) => {
             if (timer !== null) window.clearTimeout(timer);
-            timer = window.setTimeout(run, 120);
+            timer = window.setTimeout(() => run(force), 120);
         };
-        window.addEventListener('resize', schedule);
-        window.addEventListener('load', schedule, { once: true });
-        document.addEventListener('sbm:tables-refresh', schedule);
+        window.addEventListener('resize', () => schedule(true));
+        window.addEventListener('load', () => schedule(false), { once: true });
+        document.addEventListener('sbm:tables-refresh', () => schedule(true));
         const main = document.getElementById('app-main');
         if (main && window.ResizeObserver) {
             let lastWidth = Math.round(main.getBoundingClientRect().width);
             const observer = new ResizeObserver(() => {
                 const width = Math.round(main.getBoundingClientRect().width);
-                if (width === lastWidth) return;
+                // Perubahan kecil berasal dari scrollbar saat baris detail dibuka.
+                // Jangan rebuild, nanti tombol + langsung menutup lagi.
+                if (Math.abs(width - lastWidth) < 24) return;
                 lastWidth = width;
-                schedule();
+                schedule(false);
             });
             observer.observe(main);
         }
         if (document.fonts && document.fonts.ready) {
-            document.fonts.ready.then(schedule).catch(() => {});
+            document.fonts.ready.then(() => schedule(false)).catch(() => {});
         }
     }
 
