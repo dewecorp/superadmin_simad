@@ -70,6 +70,8 @@ final class MonitoringController extends Controller
             'no_consent' => (int) Database::value('SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND monitoring_consent = 0'),
             'security_high' => (int) Database::value("SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND security_risk_level IN ('critical','high')"),
             'security_open' => (int) Database::value('SELECT COALESCE(SUM(security_open_findings), 0) FROM installations WHERE deleted_at IS NULL'),
+            'license_attention' => (int) Database::value("SELECT COUNT(*) FROM licenses WHERE deleted_at IS NULL AND status IN ('grace','expired')"),
+            'license_locked_client' => (int) Database::value('SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND license_client_lockdown = 1'),
         ];
         $this->view('monitoring/index', [
             'title' => 'Monitoring Instalasi',
@@ -78,6 +80,7 @@ final class MonitoringController extends Controller
             'q' => $q,
             'status' => $status,
             'consent' => $consent,
+            'license' => $license,
             'counts' => $counts,
             'breadcrumbs' => [['label' => 'Monitoring']],
         ]);
