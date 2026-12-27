@@ -22,6 +22,7 @@ final class MonitoringController extends Controller
         $q = trim((string) $this->request->query('q', ''));
         $status = (string) $this->request->query('status', '');
         $consent = (string) $this->request->query('consent', '');
+        $license = (string) $this->request->query('license', '');
         $page = max(1, (int) $this->request->query('page', 1));
 
         $where = ['i.deleted_at IS NULL'];
@@ -39,13 +40,23 @@ final class MonitoringController extends Controller
             $where[] = 'i.monitoring_consent = ?';
             $params[] = $consent === 'yes' ? 1 : 0;
         }
+        if (in_array($license, ['grace', 'expired', 'overdue'], true)) {
+            $conds = $license === 'grace' ? ["l.status = 'grace'"]
+                : ($license === 'expired' ? ["l.status = 'expired'"]
+                    : ["l.status IN ('grace','expired')"]);
+            $where[] = '(' . implode(' OR ', $conds) . ')';
+        } elseif ($license === 'locked') {
+            $where[] = 'i.license_client_lockdown = 1';
+        } elseif ($license === 'readonly') {
+            $where[] = 'i.license_client_read_only = 1';
+        }
         $whereSql = implode(' AND ', $where);
         $join = 'FROM installations i JOIN customers c ON c.id = i.customer_id';
         $total = (int) Database::value("SELECT COUNT(*) {$join} WHERE {$whereSql}", $params);
         $meta = $this->paginate($total, $page, 20);
         $installations = Database::fetchAll(
             "SELECT i.*, c.name AS customer_name, c.customer_number,
-                    l.license_number, l.status AS license_status, l.ends_at,
+                    l.license_number, l.status AS license_status, l.ends_at, l.offline_grace_days, l.license_type,
                     (SELECT COUNT(*) FROM installation_heartbeats h WHERE h.installation_id = i.id AND h.received_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS heartbeats_7d,
                     (SELECT received_at FROM installation_heartbeats h WHERE h.installation_id = i.id ORDER BY h.received_at DESC LIMIT 1) AS last_heartbeat_at
              {$join} LEFT JOIN licenses l ON l.id = (SELECT id FROM licenses WHERE installation_id = i.id AND deleted_at IS NULL ORDER BY id DESC LIMIT 1)
@@ -80,7 +91,12 @@ final class MonitoringController extends Controller
             [(int) $id]
         );
         if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
+        LicenseService::syncStatuses();
         $simadProfile = SimadProfileService::forCustomer((int) $installation['customer_id']);
+        $installation = Database::fetch(
+            'SELECT i.*, c.name AS customer_name, c.customer_number, c.phone, c.email FROM installations i JOIN customers c ON c.id = i.customer_id WHERE i.id = ? AND i.deleted_at IS NULL',
+            [(int) $id]
+        ) ?: $installation;
         $licenses = Database::fetchAll('SELECT l.*, p.name AS package_name FROM licenses l JOIN packages p ON p.id = l.package_id WHERE l.installation_id = ? AND l.deleted_at IS NULL ORDER BY l.id DESC', [(int) $id]);
         $heartbeats = Database::fetchAll('SELECT * FROM installation_heartbeats WHERE installation_id = ? ORDER BY received_at DESC LIMIT 100', [(int) $id]);
         $lastHeartbeat = $heartbeats[0] ?? null;

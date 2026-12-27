@@ -67,7 +67,7 @@ $revenueYearTotal = array_sum(array_column($monthlyRevenue, 'value'));
     <?= component('stat-card', ['label' => 'Pelanggan Baru', 'value' => number_format($stats['new_customers'], 0, ',', '.'), 'icon' => 'user-plus', 'color' => 'sky', 'hint' => $periodLabel, 'url' => url('/customers')]) ?>
     <?= component('stat-card', ['label' => 'Madrasah', 'value' => number_format($stats['total_institutions'], 0, ',', '.'), 'icon' => 'school', 'color' => 'violet', 'url' => url('/institutions')]) ?>
     <?= component('stat-card', ['label' => 'Yayasan', 'value' => number_format($stats['total_foundations'], 0, ',', '.'), 'icon' => 'landmark', 'color' => 'navy', 'url' => url('/foundations')]) ?>
-    <?= component('stat-card', ['label' => 'Akan Berakhir', 'value' => number_format($stats['expiring_licenses'], 0, ',', '.'), 'icon' => 'calendar-clock', 'color' => 'amber', 'hint' => '≤ 30 hari', 'url' => url('/licenses?expiring=1')]) ?>
+    <?= component('stat-card', ['label' => 'Akan Berakhir', 'value' => number_format($stats['expiring_licenses'], 0, ',', '.'), 'icon' => 'calendar-clock', 'color' => 'amber', 'hint' => '≤ 30 hari · ' . number_format((int) ($stats['licenses_overdue'] ?? 0), 0, ',', '.') . ' grace/lewat', 'url' => url('/licenses?status=grace')]) ?>
     <?= component('stat-card', ['label' => 'Piutang', 'value' => money($stats['receivables']), 'icon' => 'circle-alert', 'color' => 'rose', 'hint' => $stats['unpaid_invoices'] . ' tagihan terbuka', 'url' => url('/finance/arrears')]) ?>
 </div>
 

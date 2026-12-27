@@ -339,6 +339,20 @@ $securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecuri
             <?php endforeach; ?>
         </div>
         <?php endif; ?>
+        <?php if (!empty($installation['license_reported_at'])): ?>
+        <div class="mt-3 rounded-xl border border-slate-100 bg-slate-50/70 p-3 text-[11px] text-slate-600">
+            <p class="font-semibold text-slate-700">Laporan penegakan klien</p>
+            <p class="mt-1">
+                Status klien: <strong><?= e((string) ($installation['license_client_status'] ?? '—')) ?></strong>
+                <?php if (!empty($installation['license_client_ends_at'])): ?> · s/d <?= e(date_id($installation['license_client_ends_at'])) ?><?php endif; ?>
+                <?php if ((int) ($installation['license_client_days_overdue'] ?? 0) > 0): ?> · <span class="font-semibold text-rose-600"><?= (int) $installation['license_client_days_overdue'] ?> hari lewat</span><?php endif; ?>
+            </p>
+            <p class="mt-1">
+                <?php if ((int) ($installation['license_client_lockdown'] ?? 0) === 1): ?><span class="rounded-full bg-rose-100 px-2 py-0.5 font-semibold text-rose-700">Terkunci</span><?php elseif ((int) ($installation['license_client_read_only'] ?? 0) === 1): ?><span class="rounded-full bg-amber-100 px-2 py-0.5 font-semibold text-amber-700">Baca saja</span><?php else: ?><span class="rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700">Penuh</span><?php endif; ?>
+                <span class="text-slate-400"> · dilaporkan <?= e(ago($installation['license_reported_at'])) ?></span>
+            </p>
+        </div>
+        <?php endif; ?>
     </section>
 
     <section class="rounded-2xl border border-slate-200 bg-white p-5 shadow-card">
@@ -378,7 +392,11 @@ $securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecuri
                             <div class="text-[10px] text-slate-400"><?= e(datetime_id($heartbeat['backup_last_at'])) ?> &middot; <?= e(number_format((float) ($heartbeat['backup_last_size_mb'] ?? 0), 2, ',', '.')) ?> MB &middot; <?= (int) ($heartbeat['backup_count'] ?? 0) ?> file</div>
                         <?php endif; ?>
                     </td>
-                    <td class="px-5 py-3"><?= $heartbeat['license_status'] ? badge((string) $heartbeat['license_status']) : '—' ?></td>
+                    <td class="px-5 py-3">
+                        <?= $heartbeat['license_status'] ? badge((string) $heartbeat['license_status']) : '—' ?>
+                        <?php if (!empty($heartbeat['license_days_overdue'])): ?><div class="mt-1 text-[10px] font-semibold text-rose-600"><?= (int) $heartbeat['license_days_overdue'] ?> hari lewat</div><?php endif; ?>
+                        <?php if ((int) ($heartbeat['license_lockdown'] ?? 0) === 1): ?><div class="mt-1 text-[10px] font-semibold text-rose-600">Klien terkunci</div><?php elseif ((int) ($heartbeat['license_read_only'] ?? 0) === 1): ?><div class="mt-1 text-[10px] font-semibold text-amber-600">Klien baca saja</div><?php endif; ?>
+                    </td>
                     <td class="px-5 py-3 text-slate-500"><?= e($heartbeat['update_status'] ? ucfirst($heartbeat['update_status']) : '—') ?></td>
                     <td class="px-5 py-3 font-mono text-[10px] text-slate-400"><?= e($heartbeat['ip_address'] ?: '-') ?></td>
                 </tr>

@@ -95,6 +95,13 @@ final class LicenseApiController extends Controller
             ApiGuard::signedJson(['success' => false, 'code' => 'license_not_found', 'message' => 'Lisensi tidak ditemukan.'], $auth['secret'], 404);
         }
         [$valid, $status, $message] = LicenseService::validateLicense($license, $installation, $this->request->ip());
+        $license = array_merge($license, ['status' => $status]);
+        $snapshot = LicenseService::snapshot($license);
+        try {
+            LicenseService::notifyRenewal($license, $installation);
+        } catch (\Throwable $e) {
+            error_log('License renewal notification failed: ' . $e->getMessage());
+        }
         $package = Database::fetch('SELECT * FROM packages WHERE id = ?', [(int) $license['package_id']]);
         if (LicenseService::isPerpetual($license) && empty($license['perpetual_token']) && !in_array($status, ['suspended', 'cancelled'], true)) {
             try {
@@ -127,6 +134,15 @@ final class LicenseApiController extends Controller
                 'starts_at' => $license['starts_at'],
                 'ends_at' => $license['ends_at'],
                 'activated_at' => $license['activated_at'] ?? null,
+                'license' => $snapshot,
+                'license_status' => $status,
+                'license_ends_at' => $snapshot['ends_at'],
+                'license_grace_days' => (int) $snapshot['grace_days'],
+                'license_grace_ends_at' => $snapshot['grace_ends_at'],
+                'license_days_overdue' => (int) $snapshot['days_overdue'],
+                'license_expired' => !empty($snapshot['expired']) ? 1 : 0,
+                'read_only' => !empty($snapshot['read_only']) ? 1 : 0,
+                'lockdown' => !empty($snapshot['locked']) ? 1 : 0,
                 'offline_grace_days' => (int) $license['offline_grace_days'],
                 'validation_interval_hours' => (int) $license['validation_interval_hours'],
                 'server_time' => date(DATE_ATOM),
@@ -201,6 +217,42 @@ final class LicenseApiController extends Controller
             ? max(0, min(10000, (int) $backupCountRaw))
             : null;
         $backupAutoEnabled = $this->nullableBool('backup_auto_enabled');
+
+        // Laporan penegakan lokal dari SIMAD (opsional; klien baru mengirim).
+        $reportedStatus = $this->nullableString('license_status', 30);
+        $reportedEndsRaw = $this->nullableString('license_ends_at', 40);
+        $reportedEndsAt = null;
+        if ($reportedEndsRaw !== null) {
+            $ts = strtotime($reportedEndsRaw);
+            if ($ts !== false && $ts > 0) $reportedEndsAt = date('Y-m-d H:i:s', $ts);
+        }
+        $reportedOverdueRaw = $this->request->input('license_days_overdue', null);
+        $reportedOverdue = ($reportedOverdueRaw !== null && $reportedOverdueRaw !== '' && is_numeric($reportedOverdueRaw))
+            ? max(0, min(36500, (int) $reportedOverdueRaw))
+            : null;
+        $reportedGraceRaw = $this->request->input('license_grace_days', null);
+        $reportedGrace = ($reportedGraceRaw !== null && $reportedGraceRaw !== '' && is_numeric($reportedGraceRaw))
+            ? max(0, min(3650, (int) $reportedGraceRaw))
+            : null;
+        $reportedReadOnly = $this->nullableBool('read_only');
+        $reportedLockdown = $this->nullableBool('lockdown');
+
+        // Status lisensi sisi server tetap sumber kebenaran. Simpan perubahan
+        // agar dashboard/monitoring tidak menunggu kunjungan halaman lisensi.
+        $licenseStatus = $license ? LicenseService::effectiveStatus($license) : 'not_found';
+        if ($license && $licenseStatus !== (string) ($license['status'] ?? '')) {
+            Database::update('licenses', ['status' => $licenseStatus, 'updated_at' => $now], 'id = ?', [(int) $license['id']]);
+            $license['status'] = $licenseStatus;
+        }
+        $licenseSnapshot = LicenseService::snapshot($license ?: null);
+        if ($license) {
+            try {
+                LicenseService::notifyRenewal($license, $installation);
+            } catch (\Throwable $e) {
+                error_log('License renewal notification failed: ' . $e->getMessage());
+            }
+        }
+
         $payload = [
             'app_version' => $this->nullableString('app_version', 30),
             'php_version' => $this->nullableString('php_version', 30),
@@ -227,6 +279,16 @@ final class LicenseApiController extends Controller
             'backup_count' => $payload['backup_count'],
             'backup_auto_enabled' => $backupAutoEnabled === null ? null : ($backupAutoEnabled ? 1 : 0),
             'last_update_status' => $payload['update_status'],
+            'license_client_status' => $reportedStatus ?? ($licenseSnapshot['present'] ? (string) $licenseSnapshot['status'] : null),
+            'license_client_ends_at' => $reportedEndsAt ?? ($licenseSnapshot['ends_at'] ?: null),
+            'license_client_days_overdue' => $reportedOverdue ?? (int) ($licenseSnapshot['days_overdue'] ?? 0),
+            'license_client_read_only' => $reportedReadOnly !== null
+                ? ($reportedReadOnly ? 1 : 0)
+                : (!empty($licenseSnapshot['read_only']) ? 1 : 0),
+            'license_client_lockdown' => $reportedLockdown !== null
+                ? ($reportedLockdown ? 1 : 0)
+                : (!empty($licenseSnapshot['locked']) ? 1 : 0),
+            'license_reported_at' => $now,
             'last_seen_at' => $now,
             'updated_at' => $now,
         ], static fn ($value) => $value !== null);
@@ -250,7 +312,16 @@ final class LicenseApiController extends Controller
                 'backup_last_size_mb' => $payload['backup_last_size_mb'],
                 'backup_count' => $payload['backup_count'],
                 'backup_auto_enabled' => $backupAutoEnabled === null ? null : ($backupAutoEnabled ? 1 : 0),
-                'license_status' => $license['status'] ?? null,
+                'license_status' => $license ? $licenseStatus : null,
+                'license_ends_at' => $reportedEndsAt ?? ($licenseSnapshot['ends_at'] ?: null),
+                'license_days_overdue' => $reportedOverdue ?? (int) ($licenseSnapshot['days_overdue'] ?? 0),
+                'license_read_only' => $reportedReadOnly !== null
+                    ? ($reportedReadOnly ? 1 : 0)
+                    : (!empty($licenseSnapshot['read_only']) ? 1 : 0),
+                'license_lockdown' => $reportedLockdown !== null
+                    ? ($reportedLockdown ? 1 : 0)
+                    : (!empty($licenseSnapshot['locked']) ? 1 : 0),
+                'license_grace_days' => $reportedGrace ?? (int) ($licenseSnapshot['grace_days'] ?? 0),
                 'update_status' => $payload['update_status'],
                 'domain' => $payload['domain'] ?? $installation['domain'],
                 'ip_address' => $this->request->ip(),
@@ -267,6 +338,9 @@ final class LicenseApiController extends Controller
                 'received_at' => $now,
                 'monitoring_consent' => $effectiveConsent,
                 'recorded' => $recorded,
+                'license' => $licenseSnapshot,
+                'license_status' => $license ? $licenseStatus : null,
+                'offline_grace_days' => $license ? (int) $license['offline_grace_days'] : null,
             ],
         ], $auth['secret']);
     }
@@ -681,10 +755,21 @@ final class LicenseApiController extends Controller
         $auth = ApiGuard::authenticate($this->request);
         $installation = $auth['installation'];
         $license = $auth['license'];
-        // Entitlement only applies to an active, unexpired license (activated after verified payment).
-        $licenseActive = $license
-            && ($license['status'] ?? '') === 'active'
-            && (!empty($license['ends_at']) ? (string) $license['ends_at'] >= date('Y-m-d') : true);
+        $licenseStatus = $license ? LicenseService::effectiveStatus($license) : 'not_found';
+        if ($license && $licenseStatus !== (string) ($license['status'] ?? '')) {
+            Database::update('licenses', ['status' => $licenseStatus, 'updated_at' => date('Y-m-d H:i:s')], 'id = ?', [(int) $license['id']]);
+            $license['status'] = $licenseStatus;
+        }
+        // Masa tenggang masih penuh. Fitur hanya dicabut saat status expired.
+        $licenseActive = LicenseService::isEntitled($license ?: null);
+        $licenseSnapshot = LicenseService::snapshot($license ?: null);
+        if ($license) {
+            try {
+                LicenseService::notifyRenewal($license, $installation);
+            } catch (\Throwable $e) {
+                error_log('License renewal notification failed: ' . $e->getMessage());
+            }
+        }
         $config = PackageConfigService::forLicense($licenseActive ? $license : null);
         $now = date('Y-m-d H:i:s');
         Database::update('installations', [
@@ -705,15 +790,23 @@ final class LicenseApiController extends Controller
                 'granted_features' => $config['granted_features'] ?? [],
                 'features' => $config['features'],
                 'license_type' => $license ? LicenseService::modelOf($license) : null,
+                'license' => $licenseSnapshot,
+                'license_status' => $license ? $licenseStatus : null,
+                'license_ends_at' => $licenseSnapshot['ends_at'],
+                'license_grace_days' => (int) $licenseSnapshot['grace_days'],
+                'license_grace_ends_at' => $licenseSnapshot['grace_ends_at'],
+                'license_days_overdue' => (int) $licenseSnapshot['days_overdue'],
+                'offline_grace_days' => $license ? (int) $license['offline_grace_days'] : null,
                 'update_entitlement' => $license ? LicenseService::updateEntitlement($license) : 'none',
                 'sync_manifest' => $syncRequested,
                 'policy' => [
                     'source_of_truth' => 'superadmin',
                     'auto_enable_new_features' => false,
                     'cache_locally' => true,
-                    'offline_tolerance_days' => $licenseActive && $license['offline_grace_days'] !== null
+                    'offline_tolerance_days' => $license && $license['offline_grace_days'] !== null
                         ? (int) $license['offline_grace_days']
                         : max(1, (int) setting('sync_offline_tolerance_days', 30)),
+                    'license_grace_ends_at' => $licenseSnapshot['grace_ends_at'],
                     'manifest_sync_interval_hours' => max(1, (int) setting('sync_request_interval_hours', 24)),
                     'update_policy' => $update['policy'],
                     'latest_allowed_version' => $update['release']['version'] ?? null,

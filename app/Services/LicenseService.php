@@ -58,6 +58,117 @@ final class LicenseService
         return 'active';
     }
 
+    /**
+     * Status yang masih memberi hak fitur. Masa tenggang tetap penuh; hanya
+     * status di luar grace (expired) yang mencabut fitur.
+     */
+    public static function isEntitled(?array $license): bool
+    {
+        if (!$license) return false;
+        return in_array(self::effectiveStatus($license), ['active', 'renewal_due', 'grace'], true);
+    }
+
+    public static function graceEndsAt(array $license): ?string
+    {
+        if (self::isPerpetual($license)) return null;
+        $ends = trim((string) ($license['ends_at'] ?? ''));
+        if ($ends === '' || $ends >= '9000-01-01') return null;
+        $grace = max(0, (int) ($license['offline_grace_days'] ?? 30));
+        $ts = strtotime($ends . ' +' . $grace . ' days');
+        return $ts !== false ? date('Y-m-d', $ts) : null;
+    }
+
+    public static function daysOverdue(array $license): int
+    {
+        if (self::isPerpetual($license)) return 0;
+        $ends = trim((string) ($license['ends_at'] ?? ''));
+        if ($ends === '' || $ends >= '9000-01-01' || strtotime($ends) === false) return 0;
+        $today = new \DateTimeImmutable(date('Y-m-d'));
+        $end = new \DateTimeImmutable(date('Y-m-d', strtotime($ends)));
+        if ($today <= $end) return 0;
+        return (int) $end->diff($today)->days;
+    }
+
+    /**
+     * Snapshot status lisensi yang dikirim ke instalasi. Nilai ini menjadi
+     * sumber kebenaran untuk hitung mundur grace, hari terlambat, dan kunci.
+     *
+     * @return array<string,mixed>
+     */
+    public static function snapshot(?array $license): array
+    {
+        $serverTime = date(DATE_ATOM);
+        if (!$license) {
+            return [
+                'present' => false,
+                'status' => 'not_found',
+                'license_type' => null,
+                'ends_at' => null,
+                'starts_at' => null,
+                'activated_at' => null,
+                'grace_days' => 0,
+                'grace_ends_at' => null,
+                'days_overdue' => 0,
+                'in_grace' => false,
+                'expired' => false,
+                'renewal_due' => false,
+                'entitled' => false,
+                'read_only' => true,
+                'locked' => true,
+                'server_time' => $serverTime,
+            ];
+        }
+        $status = self::effectiveStatus($license);
+        $noExpiry = self::isPerpetual($license);
+        $endsAt = $noExpiry ? null : (trim((string) ($license['ends_at'] ?? '')) ?: null);
+        if ($endsAt !== null && $endsAt >= '9000-01-01') $endsAt = null;
+        $graceDays = $noExpiry ? 0 : max(0, (int) ($license['offline_grace_days'] ?? 30));
+        $daysOverdue = self::daysOverdue($license);
+        $expired = $status === 'expired';
+        return [
+            'present' => true,
+            'status' => $status,
+            'license_type' => self::modelOf($license),
+            'ends_at' => $endsAt,
+            'starts_at' => $license['starts_at'] ?? null,
+            'activated_at' => $license['activated_at'] ?? null,
+            'grace_days' => $graceDays,
+            'grace_ends_at' => self::graceEndsAt($license),
+            'days_overdue' => $daysOverdue,
+            'in_grace' => $status === 'grace',
+            'expired' => $expired,
+            'renewal_due' => $status === 'renewal_due',
+            'entitled' => in_array($status, ['active', 'renewal_due', 'grace'], true),
+            'read_only' => in_array($status, ['pending', 'expired', 'suspended', 'cancelled'], true),
+            'locked' => in_array($status, ['expired', 'suspended', 'cancelled'], true),
+            'server_time' => $serverTime,
+        ];
+    }
+
+    /**
+     * Beri tahu admin (sekali per 24 jam) saat lisensi masuk grace/expired.
+     */
+    public static function notifyRenewal(array $license, array $installation): void
+    {
+        $status = self::effectiveStatus($license);
+        if (!in_array($status, ['grace', 'expired'], true)) return;
+        $snapshot = self::snapshot($license);
+        $severity = $status === 'expired' ? 'Kedaluwarsa' : 'Masa tenggang';
+        $days = (int) $snapshot['days_overdue'];
+        $message = $severity . ': lisensi ' . (string) ($license['license_number'] ?? '-')
+            . ' untuk ' . (string) ($installation['name'] ?? $installation['domain'] ?? '')
+            . ' berakhir ' . ($days > 0 ? $days . ' hari lalu' : 'hari ini')
+            . '. Instalasi akan dilaporkan ' . ($status === 'expired' ? 'terkunci/read-only' : 'masih penuh selama grace') . '.';
+        NotificationService::permissionOnce(
+            'monitoring.view',
+            'license_renewal',
+            'Perpanjangan lisensi: ' . $severity,
+            $message,
+            '/monitoring/' . (int) ($installation['id'] ?? 0),
+            24
+        );
+    }
+
     public static function syncStatuses(): void
     {
         Database::query(

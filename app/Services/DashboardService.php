@@ -23,6 +23,8 @@ final class DashboardService
             'total_foundations' => (int) Database::value('SELECT COUNT(*) FROM foundations WHERE deleted_at IS NULL'),
             'active_licenses' => (int) Database::value("SELECT COUNT(*) FROM licenses WHERE deleted_at IS NULL AND status IN ('active','renewal_due','grace')"),
             'expiring_licenses' => (int) Database::value("SELECT COUNT(*) FROM licenses WHERE deleted_at IS NULL AND status IN ('active','renewal_due') AND ends_at BETWEEN ? AND ?", [$today, $in30]),
+            'licenses_overdue' => (int) Database::value("SELECT COUNT(*) FROM licenses WHERE deleted_at IS NULL AND status IN ('grace','expired')"),
+            'licenses_client_locked' => (int) Database::value('SELECT COUNT(*) FROM installations WHERE deleted_at IS NULL AND license_client_lockdown = 1'),
             'unpaid_invoices' => (int) Database::value("SELECT COUNT(*) FROM invoices WHERE deleted_at IS NULL AND status IN ('unpaid','waiting_verification')"),
             'revenue' => (float) Database::value("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'verified' AND paid_at BETWEEN ? AND ?", [$start . ' 00:00:00', $end . ' 23:59:59']),
             'revenue_total' => (float) Database::value("SELECT COALESCE(SUM(amount),0) FROM payments WHERE status = 'verified'"),
