@@ -482,7 +482,7 @@
             $$('.rt-detail-row.is-open', table).forEach((detail) => detail._rtClose?.());
             $$('.rt-toggle-head, .rt-toggle-cell, .rt-detail-row', table).forEach((el) => el.remove());
             $$('.rt-hidden', table).forEach((el) => el.classList.remove('rt-hidden'));
-            table.classList.remove('rt-table');
+            table.classList.remove('rt-table', 'rt-number-column');
         };
 
         const buildTable = (table) => {
@@ -503,6 +503,11 @@
             const wrap = table.closest('.overflow-x-auto') || table.parentElement;
             if (wrap && wrap !== table) wrap.classList.add('rt-wrap');
             table.classList.add('rt-table');
+
+            const firstHeader = (headers[0].textContent || '').trim().toLowerCase();
+            if (firstHeader === 'no' || firstHeader === 'no.' || firstHeader === 'nomor' || firstHeader === '#') {
+                table.classList.add('rt-number-column');
+            }
 
             const width = Math.max(280, (wrap && wrap.clientWidth) || table.clientWidth || window.innerWidth);
             const maxVisible = Math.max(2, Math.min(8, Math.floor((width - 46) / 150)));
