@@ -100,6 +100,8 @@ input[type="date"]::-webkit-calendar-picker-indicator { opacity: .55; cursor: po
 .rt-table .rt-hidden { display: none !important; }
 .rt-table .rt-toggle-head,
 .rt-table .rt-toggle-cell { width: 2.75rem; padding-left: .35rem !important; padding-right: .35rem !important; text-align: center; }
+.rt-table.rt-number-column th:first-child,
+.rt-table.rt-number-column td:first-child { width: 4.5rem !important; white-space: nowrap; }
 .rt-toggle {
     display: inline-flex;
     align-items: center;

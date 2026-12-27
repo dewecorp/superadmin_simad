@@ -427,11 +427,11 @@ $securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecuri
     <?php else: ?>
     <div class="overflow-x-auto">
         <table class="w-full min-w-[820px] text-left text-xs">
-            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-12 px-5 py-3">No</th><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Aksi</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">Tanda tangan</th><th class="px-5 py-3">Health</th><th class="px-5 py-3">Pesan</th></tr></thead>
+            <thead class="text-[10px] uppercase text-slate-400"><tr><th class="w-16 whitespace-nowrap px-5 py-3">No</th><th class="px-5 py-3">Waktu</th><th class="px-5 py-3">Aksi</th><th class="px-5 py-3">Status</th><th class="px-5 py-3">Versi</th><th class="px-5 py-3">Tanda tangan</th><th class="px-5 py-3">Health</th><th class="px-5 py-3">Pesan</th></tr></thead>
             <tbody class="divide-y divide-slate-50">
             <?php foreach ($clientEvents as $index => $event): ?>
                 <tr>
-                    <td class="px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
+                    <td class="whitespace-nowrap px-5 py-3 text-slate-400"><?= $index + 1 ?></td>
                     <td class="px-5 py-3 text-slate-500"><?= e(datetime_id($event['created_at'])) ?></td>
                     <td class="px-5 py-3 text-slate-600"><?= e(ucfirst($event['action'])) ?></td>
                     <td class="px-5 py-3"><?= badge((string) $event['status']) ?></td>
