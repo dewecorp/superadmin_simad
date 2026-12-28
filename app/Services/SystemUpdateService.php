@@ -84,7 +84,21 @@ final class SystemUpdateService
     {
         $version = self::currentVersion();
         $commit = self::currentCommit();
-        return $commit !== '' ? $version . ' · ' . substr($commit, 0, 7) : $version;
+        $data = self::localVersionData();
+        $updatedAt = trim((string) ($data['updated_at'] ?? ''));
+        $dateLabel = '';
+        if ($updatedAt !== '') {
+            $timestamp = strtotime($updatedAt);
+            if ($timestamp !== false) {
+                $months = [
+                    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+                    5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+                    9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+                ];
+                $dateLabel = date('j', $timestamp) . ' ' . $months[(int) date('n', $timestamp)] . ' ' . date('Y', $timestamp);
+            }
+        }
+        return 'v' . $version;
     }
 
     /**
@@ -580,11 +594,9 @@ final class SystemUpdateService
         $remote = is_array($remoteVersion) && isset($remoteVersion['version']) && is_string($remoteVersion['version'])
             ? preg_replace('/[^0-9A-Za-z._+\-]/', '', trim($remoteVersion['version'])) ?? ''
             : '';
-        // Naikkan versi setiap kali commit berubah. Jika pengembang sudah
-        // menaikkan versi di repositori, versi yang lebih tinggi dipakai.
-        $versionData['version'] = ($remote !== '' && version_compare($remote, $previousVersion, '>'))
-            ? $remote
-            : self::bumpPatch($previousVersion);
+        // Versi rilis memakai waktu pemasangan: YYMMDDHHmm.
+        // Contoh: 2612281935 = 28 Desember 2026 pukul 19:35.
+        $versionData['version'] = date('ymdHi');
         $versionData['commit'] = $sha;
         $versionData['updated_at'] = date('Y-m-d H:i:s');
         $versionData['installed_at'] = date('Y-m-d H:i:s');

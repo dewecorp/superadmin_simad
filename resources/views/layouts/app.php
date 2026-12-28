@@ -88,7 +88,7 @@ if ($admin) {
         </main>
 
         <footer class="mx-auto max-w-[1600px] px-4 pb-6 text-xs text-slate-400 sm:px-6 lg:px-8">
-            <?= e($appName) ?> · SIMAD Super Admin · <?= date('Y') ?><?php if ($appVersion !== null): ?> · v<?= e($appVersion) ?><?php endif; ?>
+            <?= e($appName) ?> · SIMAD Super Admin · <?= date('Y') ?><?php if ($appVersion !== null): ?> · <?= e($appVersion) ?><?php endif; ?>
         </footer>
     </div>
 </div>
