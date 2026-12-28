@@ -216,6 +216,22 @@ final class MonitoringController extends Controller
         redirect('/monitoring/' . $id);
     }
 
+    public function deleteSecurityFinding(string $id, string $findingId): void
+    {
+        $this->authorize('monitoring.manage');
+        $installation = Database::fetch('SELECT id FROM installations WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$installation) $this->abort(404, 'Instalasi tidak ditemukan.');
+        try {
+            SecurityDiagnosticsService::deleteFinding((int) $id, (int) $findingId);
+        } catch (\InvalidArgumentException $e) {
+            flash('error', 'Temuan Gagal Dihapus', $e->getMessage());
+            redirect('/monitoring/' . $id . '#keamanan');
+        }
+        $this->audit('security.finding_deleted', 'security_finding', (string) $findingId, 'Temuan keamanan dihapus manual');
+        flash('success', 'Temuan Dihapus', 'Temuan keamanan berhasil dihapus.');
+        redirect('/monitoring/' . $id . '#keamanan');
+    }
+
     public function updateSecurityFinding(string $id, string $findingId): void
     {
         $this->authorize('monitoring.manage');

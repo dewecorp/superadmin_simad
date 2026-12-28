@@ -331,6 +331,19 @@ final class SecurityDiagnosticsService
         return ['finding' => $updated, 'open_findings' => $openTotal];
     }
 
+    public static function deleteFinding(int $installationId, int $findingId): void
+    {
+        $finding = Database::fetch(
+            'SELECT id FROM security_findings WHERE id = ? AND installation_id = ?',
+            [$findingId, $installationId]
+        );
+        if (!$finding) {
+            throw new InvalidArgumentException('Temuan keamanan tidak ditemukan.');
+        }
+        Database::delete('security_findings', 'id = ?', [$findingId]);
+        self::recountOpen($installationId);
+    }
+
     public static function recountOpen(int $installationId): int
     {
         $openTotal = (int) Database::value(

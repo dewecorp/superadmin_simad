@@ -148,6 +148,10 @@ $securityRisk = (string) ($installation['security_risk_level'] ?? ($latestSecuri
                             <input type="text" name="note" value="<?= e($finding['resolution_note'] ?? '') ?>" maxlength="500" placeholder="Catatan" class="w-28 rounded-lg border border-slate-200 px-2 py-1 text-[10px]">
                             <button class="rounded-lg bg-navy-900 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-navy-800">Simpan</button>
                         </form>
+                        <form action="<?= e(url('/monitoring/' . $installation['id'] . '/security-findings/' . $finding['id'] . '/delete')) ?>" method="post" class="mt-1.5" data-confirm="Hapus temuan ini secara permanen? Temuan dapat muncul kembali bila masih dilaporkan agen SIMAD." data-confirm-title="Hapus Temuan" data-confirm-button="Ya, hapus">
+                            <?= csrf_field() ?>
+                            <button class="rounded-lg border border-red-200 px-2.5 py-1 text-[10px] font-semibold text-red-600 hover:bg-red-50">Hapus</button>
+                        </form>
                     </td>
                     <?php endif; ?>
                 </tr>
