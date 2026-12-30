@@ -40,7 +40,15 @@
                     <td class="px-4 py-3 font-medium text-slate-700"><?= money($invoice['total_amount']) ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= money($invoice['paid_amount']) ?></td>
                     <td class="px-4 py-3"><?= badge($invoice['status']) ?></td>
-                    <td class="px-4 py-3 text-right"><a href="<?= e(url('/finance/invoices/' . $invoice['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Detail"><i data-lucide="eye" class="h-4 w-4"></i></a></td>
+                    <td class="px-4 py-3 text-right">
+                        <div class="flex items-center justify-end gap-1">
+                            <a href="<?= e(url('/finance/invoices/' . $invoice['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Detail"><i data-lucide="eye" class="h-4 w-4"></i></a>
+                            <?php if ($canManage): ?>
+                                <button type="button" data-modal-open="modal-edit-invoice-<?= (int) $invoice['id'] ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Edit"><i data-lucide="pencil" class="h-4 w-4"></i></button>
+                                <form action="<?= e(url('/finance/invoices/' . $invoice['id'] . '/delete')) ?>" method="post" class="inline" data-confirm="Hapus invoice <?= e($invoice['invoice_number']) ?>? Tindakan ini tidak dapat dibatalkan." data-confirm-title="Hapus Invoice" data-confirm-button="Ya, hapus"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Hapus"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form>
+                            <?php endif; ?>
+                        </div>
+                    </td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
@@ -59,35 +67,22 @@
     'content' => App\Core\View::capture('finance/_invoice_form', ['customers' => $customers]),
     'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="invoice-form" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Terbitkan invoice</button>',
 ]) ?>
-<script>
-(function () {
-    const container = document.getElementById('invoice-items');
-    const addButton = document.getElementById('invoice-add-item');
-    let index = container ? container.querySelectorAll('[data-item]').length : 0;
-    function row() {
-        const wrapper = document.createElement('div');
-        wrapper.className = 'grid gap-2 rounded-xl border border-slate-100 p-3 sm:grid-cols-12';
-        wrapper.dataset.item = '1';
-        wrapper.innerHTML = '<div class="sm:col-span-6"><input name="descriptions[]" placeholder="Deskripsi item" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
-            + '<div class="sm:col-span-2"><input name="quantities[]" type="number" min="1" value="1" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
-            + '<div class="sm:col-span-3"><input name="unit_prices[]" type="text" inputmode="numeric" data-money placeholder="Harga satuan" required class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs"></div>'
-            + '<div class="sm:col-span-1"><button type="button" class="w-full rounded-lg border border-slate-200 px-2 py-2 text-xs text-rose-600" data-remove-item>Hapus</button></div>';
-        return wrapper;
-    }
-    function appendRow() {
-        const item = row();
-        container.appendChild(item);
-        window.SBM?.initMoneyInputs(item);
-    }
-    if (container && !container.querySelector('[data-item]')) appendRow();
-    addButton?.addEventListener('click', appendRow);
-    container?.addEventListener('click', (event) => {
-        const button = event.target.closest('[data-remove-item]');
-        if (!button) return;
-        const items = container.querySelectorAll('[data-item]');
-        if (items.length <= 1) return;
-        button.closest('[data-item]').remove();
-    });
-})();
-</script>
+<?php foreach ($invoices as $invoice): ?>
+<?= component('modal', [
+    'id' => 'modal-edit-invoice-' . (int) $invoice['id'],
+    'title' => 'Edit Invoice ' . $invoice['invoice_number'],
+    'description' => 'Perbarui tanggal, item, diskon, atau catatan. Nomor invoice tidak berubah.',
+    'size' => 'max-w-3xl',
+    'content' => App\Core\View::capture('finance/_invoice_form', [
+        'customers' => $customers,
+        'invoice' => $invoice,
+        'customerName' => $invoice['customer_name'] . ' — ' . $invoice['customer_number'],
+        'items' => $invoiceItems[(int) $invoice['id']] ?? [],
+        'formId' => 'invoice-edit-form-' . (int) $invoice['id'],
+        'formAction' => url('/finance/invoices/' . $invoice['id'] . '/update'),
+        'suffix' => (string) (int) $invoice['id'],
+    ]),
+    'footer' => '<button type="button" data-modal-close class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600">Batal</button><button type="submit" form="invoice-edit-form-' . (int) $invoice['id'] . '" class="rounded-xl bg-navy-900 px-4 py-2 text-xs font-semibold text-white">Simpan perubahan</button>',
+]) ?>
+<?php endforeach; ?>
 <?php endif; ?>

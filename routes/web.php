@@ -110,7 +110,11 @@ $router->get('/finance/invoices/{id}', [FinanceController::class, 'showInvoice']
 $router->get('/finance/invoices/{id}/print', [FinanceController::class, 'printInvoice'], ['auth', 'permission:finance.view']);
 $router->post('/finance/invoices/{id}/payment', [FinanceController::class, 'storePayment'], ['auth', 'permission:finance.manage']);
 $router->post('/finance/invoices/{id}/cancel', [FinanceController::class, 'cancelInvoice'], ['auth', 'permission:finance.manage']);
+$router->post('/finance/invoices/{id}/update', [FinanceController::class, 'updateInvoice'], ['auth', 'permission:finance.manage']);
+$router->post('/finance/invoices/{id}/delete', [FinanceController::class, 'destroyInvoice'], ['auth', 'permission:finance.manage']);
 $router->get('/finance/payments', [FinanceController::class, 'payments'], ['auth', 'permission:finance.view']);
+$router->post('/finance/payments/{id}/update', [FinanceController::class, 'updatePayment'], ['auth', 'permission:finance.manage']);
+$router->post('/finance/payments/{id}/delete', [FinanceController::class, 'destroyPayment'], ['auth', 'permission:finance.manage']);
 $router->post('/finance/payments/{id}/verify', [FinanceController::class, 'verifyPayment'], ['auth', 'permission:finance.verify']);
 $router->post('/finance/payments/{id}/reject', [FinanceController::class, 'rejectPayment'], ['auth', 'permission:finance.verify']);
 $router->get('/finance/proofs/{id}', [FinanceController::class, 'serveProof'], ['auth', 'permission:finance.view']);

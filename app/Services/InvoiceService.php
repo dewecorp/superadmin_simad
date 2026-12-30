@@ -234,6 +234,104 @@ final class InvoiceService
         });
     }
 
+    public static function updateInvoice(int $invoiceId, array $data): void
+    {
+        $invoice = Database::fetch('SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL', [$invoiceId]);
+        if (!$invoice) throw new \RuntimeException('Invoice tidak ditemukan.');
+        if (in_array($invoice['status'], ['paid', 'cancelled'], true)) throw new \RuntimeException('Invoice pada status ini tidak dapat diedit.');
+        $items = [];
+        $subtotal = 0.0;
+        foreach ((array) ($data['items'] ?? []) as $item) {
+            $description = trim((string) ($item['description'] ?? ''));
+            $quantity = max(1, (int) ($item['quantity'] ?? 1));
+            $unitPrice = max(0, (float) ($item['unit_price'] ?? 0));
+            if ($description === '' || $unitPrice <= 0) continue;
+            $amount = $quantity * $unitPrice;
+            $items[] = ['description' => $description, 'quantity' => $quantity, 'unit_price' => $unitPrice, 'amount' => $amount];
+            $subtotal += $amount;
+        }
+        if (!$items) throw new \RuntimeException('Minimal satu item invoice dengan harga lebih dari nol.');
+        $manualDiscount = max(0, (float) ($data['discount_amount'] ?? 0));
+        $discount = min($manualDiscount, $subtotal);
+        $taxPercent = (float) setting('tax_percent', 0);
+        $tax = round(max(0, $subtotal - $discount) * $taxPercent / 100, 2);
+        $total = max(0, $subtotal - $discount + $tax);
+        Database::transaction(function () use ($invoice, $invoiceId, $items, $subtotal, $discount, $tax, $total, $data): void {
+            $now = date('Y-m-d H:i:s');
+            Database::update('invoices', [
+                'issue_date' => ($data['issue_date'] ?? '') ?: $invoice['issue_date'],
+                'due_date' => ($data['due_date'] ?? '') ?: $invoice['due_date'],
+                'subtotal' => $subtotal,
+                'discount_amount' => $discount,
+                'tax_amount' => $tax,
+                'total_amount' => $total,
+                'notes' => ($data['notes'] ?? '') ?: null,
+                'updated_at' => $now,
+            ], 'id = ?', [$invoiceId]);
+            Database::delete('invoice_items', 'invoice_id = ?', [$invoiceId]);
+            $sort = 0;
+            foreach ($items as $item) {
+                Database::insert('invoice_items', array_merge($item, [
+                    'invoice_id' => $invoiceId,
+                    'package_id' => null,
+                    'sort_order' => $sort++,
+                ]));
+            }
+            Audit::log('invoice.updated', 'invoice', (string) $invoiceId, 'Invoice diperbarui: ' . $invoice['invoice_number']);
+        });
+    }
+
+    public static function deleteInvoice(int $invoiceId): void
+    {
+        $invoice = Database::fetch('SELECT * FROM invoices WHERE id = ? AND deleted_at IS NULL', [$invoiceId]);
+        if (!$invoice) throw new \RuntimeException('Invoice tidak ditemukan.');
+        $verified = (int) Database::value('SELECT COUNT(*) FROM payments WHERE invoice_id = ? AND status = ?', [$invoiceId, 'verified']);
+        if ($verified > 0) throw new \RuntimeException('Invoice yang memiliki pembayaran terverifikasi tidak dapat dihapus. Batalkan invoice sebagai gantinya.');
+        Database::transaction(function () use ($invoice, $invoiceId): void {
+            Database::update('invoices', ['deleted_at' => date('Y-m-d H:i:s')], 'id = ?', [$invoiceId]);
+            $usage = Database::fetch('SELECT * FROM promotion_usages WHERE invoice_id = ?', [$invoiceId]);
+            if ($usage) {
+                Database::query('UPDATE promotions SET used_count = GREATEST(0, used_count - 1) WHERE id = ?', [(int) $usage['promotion_id']]);
+                Database::delete('promotion_usages', 'invoice_id = ?', [$invoiceId]);
+            }
+            Audit::log('invoice.deleted', 'invoice', (string) $invoiceId, 'Invoice dihapus: ' . $invoice['invoice_number']);
+        });
+    }
+
+    public static function updatePayment(int $paymentId, array $data): void
+    {
+        $payment = Database::fetch('SELECT * FROM payments WHERE id = ?', [$paymentId]);
+        if (!$payment) throw new \RuntimeException('Pembayaran tidak ditemukan.');
+        if ($payment['status'] === 'verified') throw new \RuntimeException('Pembayaran terverifikasi tidak dapat diedit.');
+        $amount = (float) ($data['amount'] ?? 0);
+        if ($amount <= 0) throw new \RuntimeException('Nominal pembayaran harus lebih dari nol.');
+        Database::update('payments', [
+            'amount' => $amount,
+            'paid_at' => ($data['paid_at'] ?? '') ?: $payment['paid_at'],
+            'method' => ($data['method'] ?? '') ?: $payment['method'],
+            'reference' => ($data['reference'] ?? '') ?: null,
+            'notes' => ($data['notes'] ?? '') ?: null,
+            'updated_at' => date('Y-m-d H:i:s'),
+        ], 'id = ?', [$paymentId]);
+        Audit::log('payment.updated', 'payment', (string) $paymentId, 'Pembayaran diperbarui: ' . $payment['payment_number']);
+    }
+
+    public static function deletePayment(int $paymentId): void
+    {
+        $payment = Database::fetch('SELECT * FROM payments WHERE id = ?', [$paymentId]);
+        if (!$payment) throw new \RuntimeException('Pembayaran tidak ditemukan.');
+        if ($payment['status'] === 'verified') throw new \RuntimeException('Pembayaran terverifikasi tidak dapat dihapus.');
+        Database::transaction(function () use ($payment, $paymentId): void {
+            Database::delete('payment_proofs', 'payment_id = ?', [$paymentId]);
+            Database::delete('payments', 'id = ?', [$paymentId]);
+            $pending = (int) Database::value('SELECT COUNT(*) FROM payments WHERE invoice_id = ? AND status = ?', [(int) $payment['invoice_id'], 'waiting_verification']);
+            if ($pending === 0) {
+                Database::update('invoices', ['status' => 'unpaid', 'updated_at' => date('Y-m-d H:i:s')], 'id = ? AND status = ?', [(int) $payment['invoice_id'], 'waiting_verification']);
+            }
+            Audit::log('payment.deleted', 'payment', (string) $paymentId, 'Pembayaran dihapus: ' . $payment['payment_number']);
+        });
+    }
+
     private static function applyEntitlement(array $invoice, float $amount): void
     {
         if (!empty($invoice['upgrade_purchase_id'])) {

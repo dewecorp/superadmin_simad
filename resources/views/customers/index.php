@@ -96,6 +96,9 @@
                                 <?php if (Auth::can('customers.update')): ?>
                                 <a href="<?= e(url('/customers/' . $customer['id'] . '?edit=1')) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Edit"><i data-lucide="pencil" class="h-4 w-4"></i></a>
                                 <?php endif; ?>
+                                <?php if (Auth::can('customers.delete')): ?>
+                                <form action="<?= e(url('/customers/' . $customer['id'] . '/delete')) ?>" method="post" class="inline" data-confirm="Hapus pelanggan <?= e($customer['name']) ?>? Data disimpan untuk riwayat dan dapat dipulihkan dari database." data-confirm-title="Hapus Pelanggan" data-confirm-button="Ya, hapus"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Hapus"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form>
+                                <?php endif; ?>
                             </div>
                         </td>
                     </tr>

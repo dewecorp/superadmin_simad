@@ -52,6 +52,13 @@ final class FinanceController extends Controller
              {$join} WHERE {$whereSql} ORDER BY i.created_at DESC LIMIT {$meta['per_page']} OFFSET {$meta['offset']}",
             $params
         );
+        $invoiceItems = [];
+        if ($invoices) {
+            $ids = array_map(static fn ($invoice) => (int) $invoice['id'], $invoices);
+            foreach (Database::fetchAll('SELECT * FROM invoice_items WHERE invoice_id IN (' . implode(',', array_fill(0, count($ids), '?')) . ') ORDER BY sort_order, id', $ids) as $item) {
+                $invoiceItems[(int) $item['invoice_id']][] = $item;
+            }
+        }
         $customers = Database::fetchAll('SELECT id, name, customer_number, type FROM customers WHERE deleted_at IS NULL ORDER BY name');
         $counts = [
             'unpaid' => (int) Database::value("SELECT COUNT(*) FROM invoices WHERE deleted_at IS NULL AND status = 'unpaid'"),
@@ -63,6 +70,7 @@ final class FinanceController extends Controller
         $this->view('finance/invoices', [
             'title' => 'Tagihan',
             'invoices' => $invoices,
+            'invoiceItems' => $invoiceItems,
             'meta' => $meta,
             'q' => $q,
             'status' => $status,
@@ -164,6 +172,59 @@ final class FinanceController extends Controller
             'items' => $items,
             'payments' => $payments,
         ], null);
+    }
+
+    public function updateInvoice(string $id): void
+    {
+        $this->authorize('finance.manage');
+        $data = $this->invoiceFormData();
+        try {
+            InvoiceService::updateInvoice((int) $id, $data);
+        } catch (\Throwable $e) {
+            flash('error', 'Invoice Gagal Diperbarui', $e->getMessage());
+            redirect('/finance/invoices');
+        }
+        $this->audit('invoice.updated', 'invoice', $id, 'Invoice diperbarui');
+        flash('success', 'Invoice Diperbarui', 'Perubahan invoice disimpan.');
+        redirect('/finance/invoices/' . $id);
+    }
+
+    public function destroyInvoice(string $id): void
+    {
+        $this->authorize('finance.manage');
+        try {
+            InvoiceService::deleteInvoice((int) $id);
+        } catch (\Throwable $e) {
+            flash('error', 'Gagal Menghapus', $e->getMessage());
+            redirect('/finance/invoices');
+        }
+        $this->audit('invoice.deleted', 'invoice', $id, 'Invoice dihapus');
+        flash('success', 'Invoice Dihapus', 'Invoice berhasil dihapus.');
+        redirect('/finance/invoices');
+    }
+
+    private function invoiceFormData(): array
+    {
+        $descriptions = (array) $this->request->input('descriptions', []);
+        $quantities = (array) $this->request->input('quantities', []);
+        $unitPrices = (array) $this->request->input('unit_prices', []);
+        $items = [];
+        foreach ($descriptions as $index => $description) {
+            $description = trim((string) $description);
+            if ($description === '') continue;
+            $items[] = [
+                'description' => $description,
+                'quantity' => max(1, (int) ($quantities[$index] ?? 1)),
+                'unit_price' => max(0, (float) ($unitPrices[$index] ?? 0)),
+            ];
+        }
+        return [
+            'issue_date' => (string) $this->request->input('issue_date', ''),
+            'due_date' => (string) $this->request->input('due_date', ''),
+            'discount_amount' => (float) $this->request->input('discount_amount', 0),
+            'notes' => (string) $this->request->input('notes', ''),
+            'items' => $items,
+        ];
     }
 
     public function storePayment(string $id): void
@@ -282,6 +343,41 @@ final class FinanceController extends Controller
         $this->audit('payment.rejected', 'payment', $id, 'Pembayaran ditolak: ' . $reason);
         flash('success', 'Pembayaran Ditolak', 'Alasan tercatat pada pembayaran.');
         back('/finance/payments');
+    }
+
+    public function updatePayment(string $id): void
+    {
+        $this->authorize('finance.manage');
+        $data = $this->validateOrBack([
+            'amount' => 'required|numeric',
+            'paid_at' => 'required|date',
+            'method' => 'nullable|max:30',
+            'reference' => 'nullable|max:150',
+            'notes' => 'nullable',
+        ], '/finance/payments');
+        try {
+            InvoiceService::updatePayment((int) $id, $data);
+        } catch (\Throwable $e) {
+            flash('error', 'Pembayaran Gagal Diperbarui', $e->getMessage());
+            redirect('/finance/payments');
+        }
+        $this->audit('payment.updated', 'payment', $id, 'Pembayaran diperbarui');
+        flash('success', 'Pembayaran Diperbarui', 'Perubahan pembayaran disimpan.');
+        redirect('/finance/payments');
+    }
+
+    public function destroyPayment(string $id): void
+    {
+        $this->authorize('finance.manage');
+        try {
+            InvoiceService::deletePayment((int) $id);
+        } catch (\Throwable $e) {
+            flash('error', 'Gagal Menghapus', $e->getMessage());
+            redirect('/finance/payments');
+        }
+        $this->audit('payment.deleted', 'payment', $id, 'Pembayaran dihapus');
+        flash('success', 'Pembayaran Dihapus', 'Pembayaran berhasil dihapus.');
+        redirect('/finance/payments');
     }
 
     public function serveProof(string $id): void
