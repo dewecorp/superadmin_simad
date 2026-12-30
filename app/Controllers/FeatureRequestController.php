@@ -312,4 +312,15 @@ final class FeatureRequestController extends Controller
         flash('success', 'Perubahan Disimpan', 'Permintaan fitur diperbarui.');
         redirect('/features/' . $id);
     }
+
+    public function destroy(string $id): void
+    {
+        $this->authorize('features.manage');
+        $request = Database::fetch('SELECT * FROM feature_requests WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$request) $this->abort(404, 'Permintaan fitur tidak ditemukan.');
+        Database::update('feature_requests', ['deleted_at' => date('Y-m-d H:i:s')], 'id = ?', [(int) $request['id']]);
+        $this->audit('feature.deleted', 'feature_request', (string) $request['id'], 'Permintaan fitur dihapus: ' . $request['request_number']);
+        flash('success', 'Permintaan Dihapus', 'Permintaan fitur ' . $request['request_number'] . ' dihapus.');
+        redirect('/features');
+    }
 }

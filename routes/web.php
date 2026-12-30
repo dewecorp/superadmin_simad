@@ -124,6 +124,7 @@ $router->post('/support/tickets/{id}/reply', [TicketController::class, 'reply'],
 $router->post('/support/tickets/{id}/status', [TicketController::class, 'changeStatus'], ['auth', 'permission:tickets.manage']);
 $router->post('/support/tickets/{id}/assign', [TicketController::class, 'assign'], ['auth', 'permission:tickets.manage']);
 $router->post('/support/tickets/{id}/rate', [TicketController::class, 'rate'], ['auth', 'permission:tickets.manage']);
+$router->post('/support/tickets/{id}/delete', [TicketController::class, 'destroy'], ['auth', 'permission:tickets.manage']);
 $router->get('/support/attachments/{id}', [TicketController::class, 'serveAttachment'], ['auth', 'permission:tickets.view']);
 
 // Feature / custom requests
@@ -131,6 +132,7 @@ $router->get('/features', [FeatureRequestController::class, 'index'], ['auth', '
 $router->get('/features/{id}', [FeatureRequestController::class, 'show'], ['auth', 'permission:features.view']);
 $router->post('/features/{id}/update', [FeatureRequestController::class, 'update'], ['auth', 'permission:features.manage']);
 $router->post('/features/{id}/grant', [FeatureRequestController::class, 'grantFeature'], ['auth', 'permission:features.manage']);
+$router->post('/features/{id}/delete', [FeatureRequestController::class, 'destroy'], ['auth', 'permission:features.manage']);
 
 // Releases / updates
 $router->get('/updates', [UpdateController::class, 'index'], ['auth', 'permission:releases.view']);

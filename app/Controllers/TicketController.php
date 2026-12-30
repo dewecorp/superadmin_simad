@@ -301,6 +301,17 @@ final class TicketController extends Controller
         redirect('/support/tickets/' . $id);
     }
 
+    public function destroy(string $id): void
+    {
+        $this->authorize('tickets.manage');
+        $ticket = Database::fetch('SELECT * FROM tickets WHERE id = ? AND deleted_at IS NULL', [(int) $id]);
+        if (!$ticket) $this->abort(404, 'Tiket tidak ditemukan.');
+        Database::update('tickets', ['deleted_at' => date('Y-m-d H:i:s')], 'id = ?', [(int) $ticket['id']]);
+        $this->audit('ticket.deleted', 'ticket', (string) $ticket['id'], 'Tiket dihapus: ' . $ticket['ticket_number']);
+        flash('success', 'Tiket Dihapus', 'Tiket ' . $ticket['ticket_number'] . ' dihapus.');
+        redirect('/support/tickets');
+    }
+
     public function serveAttachment(string $id): void
     {
         $this->authorize('tickets.view');

@@ -40,7 +40,7 @@
                     <td class="px-4 py-3 text-slate-500"><?= e($ticket['assignee_name'] ?: 'Belum ditugaskan') ?></td>
                     <td class="px-4 py-3 text-slate-500"><?= (int) $ticket['message_count'] ?> · <?= e(ago($ticket['last_reply_at'] ?: $ticket['created_at'])) ?></td>
                     <td class="px-4 py-3"><?= badge($ticket['status']) ?></td>
-                    <td class="px-4 py-3 text-right"><a href="<?= e(url('/support/tickets/' . $ticket['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Buka"><i data-lucide="arrow-right" class="h-4 w-4"></i></a></td>
+                    <td class="px-4 py-3 text-right"><div class="inline-flex items-center gap-1"><a href="<?= e(url('/support/tickets/' . $ticket['id'])) ?>" class="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-navy-700" title="Buka"><i data-lucide="arrow-right" class="h-4 w-4"></i></a><form action="<?= e(url('/support/tickets/' . $ticket['id'] . '/delete')) ?>" method="post" class="inline" data-confirm="Hapus tiket <?= e($ticket['ticket_number']) ?>?" data-confirm-title="Hapus Tiket" data-confirm-button="Ya, hapus"><?= csrf_field() ?><button class="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600" title="Hapus"><i data-lucide="trash-2" class="h-4 w-4"></i></button></form></div></td>
                 </tr>
                 <?php endforeach; ?>
             </tbody>
